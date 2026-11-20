@@ -78,7 +78,7 @@ fn encode_v4(
     if let Some(split_by) = args.split_by {
         v4::split_encode_from_dbn(args, split_by, output_pattern(args)?, decoder)
     } else {
-        v4::encode_from_dbn(args, decoder, false)
+        v4::encode_from_dbn(args, decoder)
     }
 }
 
@@ -101,7 +101,7 @@ fn with_inputs(args: Args) -> anyhow::Result<()> {
             .into_iter()
             .map(|(reader, _)| v4::decoder(reader, upgrade_policy))
             .collect::<anyhow::Result<Vec<_>>>()?;
-        v4::encode_from_dbn(&args, wrap(&args, MergeDecoder::new(decoders)?), true)
+        v4::encode_from_dbn(&args, wrap(&args, MergeDecoder::new(decoders)?))
     } else {
         let decoders = inputs
             .into_iter()
@@ -124,7 +124,7 @@ fn with_frag_inputs(args: &Args, compression: Compression) -> anyhow::Result<()>
             .map(|reader| v4::frag_decoder(reader, args, FRAG_TS_OUT))
             .collect::<anyhow::Result<Vec<_>>>()?;
         let decoder = v4::FragDecoder::new(MergeRecordDecoder::new(decoders)?, FRAG_TS_OUT);
-        v4::encode_from_dbn(args, wrap(args, decoder), true)
+        v4::encode_from_dbn(args, wrap(args, decoder))
     } else {
         let decoders = readers
             .into_iter()

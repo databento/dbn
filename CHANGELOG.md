@@ -5,6 +5,10 @@
 ### Enhancements
 - Added DBN version 4 support to Arrow IPC and Parquet encoding and to the `dbn` CLI's
   `--arrow` and `--parquet` output
+- Added support for DBN version 4 record groups to the CLI with `--map-symbols` and
+  when merging or splitting DBN output
+- Added `RecordGroupHeader::intervals()` for decoding a record group's symbol intervals
+  and `TsSymbolMap::apply_record_group()` for updating a symbol map with them
 
 ### Bug fixes
 - Fixed formatting `Px` with a precision of 0, which printed the raw fixed-precision

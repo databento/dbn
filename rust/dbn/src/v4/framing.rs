@@ -6,7 +6,11 @@
 //! the record. A reader can skip any framing record, including ones it doesn't
 //! recognize, using these lengths.
 
-use crate::decode::FromLittleEndianSlice;
+use crate::{
+    decode::{dbn::fsm::decode_symbol_intervals, FromLittleEndianSlice},
+    layout::wire::ByteReader,
+    SymbolInterval, UNDEF_TIMESTAMP,
+};
 
 /// Returns `true` if `rtype` is in the range reserved for framing records.
 pub const fn is_framing_rtype(rtype: u16) -> bool {
@@ -27,8 +31,8 @@ pub struct RecordGroupHeaderMsg {
     pub trailer_length: u32,
     /// The fingerprint of the trailer's stream layout, or 0 when there is none.
     pub stream_layout_hash: u64,
-    /// The index timestamp of the group's first record expressed as the number of
-    /// nanoseconds since the UNIX epoch.
+    /// Between the previous group's last index timestamp and this group's first,
+    /// inclusive, in nanoseconds since the UNIX epoch. Must be defined.
     pub start_ts: u64,
     /// The byte length of the stream layout in the trailer. 0 means the stream
     /// layout is unchanged.
@@ -43,7 +47,7 @@ pub struct RecordGroupHeader<'a> {
     /// The fixed part of the record.
     pub msg: RecordGroupHeaderMsg,
     /// The encoded symbol intervals followed by padding to a multiple of 8 bytes.
-    pub symbol_map: &'a [u8],
+    interval_bytes: &'a [u8],
 }
 
 impl RecordGroupHeaderMsg {
@@ -88,6 +92,7 @@ impl<'a> RecordGroupHeader<'a> {
                 msg.length
             )));
         }
+        check_start_ts(msg.start_ts)?;
         if msg.stream_layout_length > msg.trailer_length {
             return Err(crate::Error::decode(format!(
                 "record group header stream layout length {} exceeds trailer length {}",
@@ -110,9 +115,47 @@ impl<'a> RecordGroupHeader<'a> {
             })?;
         Ok(Self {
             msg,
-            symbol_map: &trailer[msg.stream_layout_length as usize..],
+            interval_bytes: &trailer[msg.stream_layout_length as usize..],
         })
     }
+
+    /// Decodes the symbol intervals the group adds to those of the metadata and
+    /// earlier groups.
+    ///
+    /// # Errors
+    /// This function returns an error if the symbol intervals are invalid or anything
+    /// other than zero padding follows them.
+    pub fn intervals(&self) -> crate::Result<Vec<SymbolInterval>> {
+        let mut cur = ByteReader::new(self.interval_bytes);
+        let intervals = decode_symbol_intervals(&mut cur, self.msg.interval_count)?
+            .collect::<crate::Result<Vec<_>>>()?;
+        let padding = cur.remaining();
+        if padding.len() >= 8 || padding.iter().any(|&b| b != 0) {
+            return Err(crate::Error::decode(format!(
+                "record group header has {} bytes after its {} symbol intervals, which isn't zero padding",
+                padding.len(),
+                self.msg.interval_count
+            )));
+        }
+        Ok(intervals)
+    }
+}
+
+pub(crate) fn frame_len(data: &[u8]) -> crate::Result<usize> {
+    let header = FramingHeader::from_bytes(data.first_chunk().unwrap());
+    if header.rtype == RecordGroupHeaderMsg::RTYPE {
+        check_start_ts(u64::from_le_slice(&data[16..]))?;
+    }
+    header.frame_len()
+}
+
+fn check_start_ts(start_ts: u64) -> crate::Result<()> {
+    if start_ts == UNDEF_TIMESTAMP {
+        return Err(crate::Error::decode(
+            "record group header has an undefined start_ts",
+        ));
+    }
+    Ok(())
 }
 
 /// The common fields that begin every framing record.
@@ -187,14 +230,14 @@ mod tests {
 
     #[rstest]
     fn test_parse(#[values(0, 16)] trailer_length: u32) {
-        let symbol_map: Vec<u8> = (0..trailer_length).map(|i| i as u8).collect();
+        let interval_bytes: Vec<u8> = (0..trailer_length).map(|i| i as u8).collect();
         let msg = msg(trailer_length);
-        let frame = frame(&msg, &symbol_map);
+        let frame = frame(&msg, &interval_bytes);
         assert_eq!(
             RecordGroupHeader::parse(&frame).unwrap(),
             RecordGroupHeader {
                 msg,
-                symbol_map: &symbol_map
+                interval_bytes: &interval_bytes
             }
         );
     }
@@ -209,6 +252,7 @@ mod tests {
         ..msg(16)
     })]
     #[case::trailer_past_frame(msg(24))]
+    #[case::undefined_start_ts(RecordGroupHeaderMsg { start_ts: UNDEF_TIMESTAMP, ..msg(16) })]
     fn test_parse_rejects(#[case] msg: RecordGroupHeaderMsg) {
         let frame = frame(&msg, &[0; 16]);
         assert!(RecordGroupHeader::parse(&frame).is_err());

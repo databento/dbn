@@ -5,7 +5,7 @@ use std::io;
 use crate::{
     record::{HasRType, Record},
     v4::{self, framing::RecordGroupHeaderMsg},
-    Error, Metadata, Result, SymbolInterval,
+    Error, Metadata, Result, SymbolInterval, UNDEF_TIMESTAMP,
 };
 
 /// Encodes a DBN version 4 stream.
@@ -80,15 +80,16 @@ where
         self.record_encoder.encode_refs(records)
     }
 
-    /// Encodes the header of a record group whose first record has the index timestamp
-    /// `start_ts`, expressed as the number of nanoseconds since the UNIX epoch.
+    /// Encodes a record group header. `start_ts` must fall between the previous group's
+    /// last index timestamp and this group's first, inclusive, in nanoseconds since the
+    /// UNIX epoch.
     /// `intervals` are the symbol intervals the group adds to those of the metadata and
     /// earlier groups.
     ///
     /// # Errors
-    /// This function returns an error if `intervals` exceed the size a record group
-    /// header can describe, if a symbol is longer than 255 bytes, or if it fails to
-    /// write to the underlying writer.
+    /// This function returns an error if `start_ts` is undefined, if `intervals`
+    /// exceed the size a record group header can describe, if a symbol is longer than
+    /// 255 bytes, or if it fails to write to the underlying writer.
     pub fn encode_record_group_header(
         &mut self,
         start_ts: u64,
@@ -158,19 +159,25 @@ where
             .map_err(|e| Error::io(e, format!("failed to encode {} RecordRefs", records.len())))
     }
 
-    /// Encodes the header of a record group whose first record has the index timestamp
-    /// `start_ts`, expressed as the number of nanoseconds since the UNIX epoch.
+    /// Encodes a record group header. `start_ts` must fall between the previous group's
+    /// last index timestamp and this group's first, inclusive, in nanoseconds since the
+    /// UNIX epoch.
     /// `intervals` are the symbol intervals the group adds to those of earlier groups.
     ///
     /// # Errors
-    /// This function returns an error if `intervals` exceed the size a record group
-    /// header can describe, if a symbol is longer than 255 bytes, or if it fails to
-    /// write to the underlying writer.
+    /// This function returns an error if `start_ts` is undefined, if `intervals`
+    /// exceed the size a record group header can describe, if a symbol is longer than
+    /// 255 bytes, or if it fails to write to the underlying writer.
     pub fn encode_record_group_header(
         &mut self,
         start_ts: u64,
         intervals: &[SymbolInterval],
     ) -> Result<()> {
+        if start_ts == UNDEF_TIMESTAMP {
+            return Err(Error::encode(
+                "a record group header requires a defined start_ts",
+            ));
+        }
         let intervals_len = intervals
             .iter()
             .map(super::symbol_interval_len)
@@ -415,15 +422,16 @@ where
         self.record_encoder.encode_refs(records).await
     }
 
-    /// Encodes the header of a record group whose first record has the index timestamp
-    /// `start_ts`, expressed as the number of nanoseconds since the UNIX epoch.
+    /// Encodes a record group header. `start_ts` must fall between the previous group's
+    /// last index timestamp and this group's first, inclusive, in nanoseconds since the
+    /// UNIX epoch.
     /// `intervals` are the symbol intervals the group adds to those of the metadata and
     /// earlier groups.
     ///
     /// # Errors
-    /// This function returns an error if `intervals` exceed the size a record group
-    /// header can describe, if a symbol is longer than 255 bytes, or if it fails to
-    /// write to the underlying writer.
+    /// This function returns an error if `start_ts` is undefined, if `intervals`
+    /// exceed the size a record group header can describe, if a symbol is longer than
+    /// 255 bytes, or if it fails to write to the underlying writer.
     ///
     /// # Cancel safety
     /// This method is not cancellation safe. If this method is used in a
@@ -553,14 +561,15 @@ where
             .map_err(|e| Error::io(e, format!("failed to encode {} RecordRefs", records.len())))
     }
 
-    /// Encodes the header of a record group whose first record has the index timestamp
-    /// `start_ts`, expressed as the number of nanoseconds since the UNIX epoch.
+    /// Encodes a record group header. `start_ts` must fall between the previous group's
+    /// last index timestamp and this group's first, inclusive, in nanoseconds since the
+    /// UNIX epoch.
     /// `intervals` are the symbol intervals the group adds to those of earlier groups.
     ///
     /// # Errors
-    /// This function returns an error if `intervals` exceed the size a record group
-    /// header can describe, if a symbol is longer than 255 bytes, or if it fails to
-    /// write to the underlying writer.
+    /// This function returns an error if `start_ts` is undefined, if `intervals`
+    /// exceed the size a record group header can describe, if a symbol is longer than
+    /// 255 bytes, or if it fails to write to the underlying writer.
     ///
     /// # Cancel safety
     /// This method is not cancellation safe. If this method is used in a
@@ -820,6 +829,18 @@ mod tests {
         assert_eq!(trade.record_size(), 64);
         let err = encoder.encode(&trade).unwrap_err();
         assert!(err.to_string().contains("header length"), "{err}");
+        assert_eq!(encoder.get_ref().len(), metadata_len);
+    }
+
+    #[test]
+    fn an_undefined_record_group_start_is_refused() {
+        let mut encoder = Encoder::new(Vec::new(), &metadata()).unwrap();
+        let metadata_len = encoder.get_ref().len();
+
+        let err = encoder
+            .encode_record_group_header(UNDEF_TIMESTAMP, &[])
+            .unwrap_err();
+        assert!(err.to_string().contains("start_ts"), "{err}");
         assert_eq!(encoder.get_ref().len(), metadata_len);
     }
 

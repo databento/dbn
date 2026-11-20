@@ -189,13 +189,13 @@ impl RecordHeaderKind for crate::v4::RecordHeader {
     const DBN_VERSIONS: RangeInclusive<u8> = 4..=4;
 
     fn frame_len(data: &[u8]) -> crate::Result<usize> {
-        use crate::v4::framing::{is_framing_rtype, FramingHeader};
+        use crate::v4::framing::{self, is_framing_rtype};
 
-        let header = FramingHeader::from_bytes(data.first_chunk().unwrap());
-        if is_framing_rtype(header.rtype) {
-            header.frame_len()
+        let rtype = u16::from_le_bytes([data[2], data[3]]);
+        if is_framing_rtype(rtype) {
+            framing::frame_len(data)
         } else {
-            Ok(Self::HEADER_LEN + usize::from(header.length))
+            Ok(Self::HEADER_LEN + usize::from(u16::from_le_bytes([data[0], data[1]])))
         }
     }
 

@@ -1632,6 +1632,32 @@ mod tests {
         Ok(())
     }
 
+    #[rstest]
+    fn test_v4_decoder_rejects_undefined_record_group_start(
+        #[values(false, true)] with_symbol_map: bool,
+    ) -> Result<()> {
+        fn assert_rejects(mut decoder: impl DecodeRecordRef<crate::v4::RecordHeader>) {
+            assert!(decoder.decode_record_ref().unwrap().is_some());
+            assert!(matches!(
+                decoder.decode_record_ref(),
+                Err(Error::Decode(msg)) if msg.contains("undefined start_ts")
+            ));
+        }
+
+        let stream = record_group_stream()?;
+        let mut encoded = stream.encoded;
+        let start_ts_pos = stream.second_group_pos + 16;
+        encoded[start_ts_pos..start_ts_pos + 8]
+            .copy_from_slice(&crate::UNDEF_TIMESTAMP.to_le_bytes());
+        let decoder = crate::decode::dbn::v4::Decoder::with_fsm(encoded.as_slice(), fsm_v4()?)?;
+        if with_symbol_map {
+            assert_rejects(decoder.with_symbol_map()?);
+        } else {
+            assert_rejects(decoder);
+        }
+        Ok(())
+    }
+
     #[test]
     fn test_v4_record_group_padding_must_be_zero() -> Result<()> {
         let stream = record_group_stream()?;
