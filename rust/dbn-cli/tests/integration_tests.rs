@@ -1344,6 +1344,61 @@ fn v4_text_matches_v3(
     );
 }
 
+fn read_columnar(path: &str) -> arrow::record_batch::RecordBatch {
+    let batches: Vec<_> = if path.ends_with(".parquet") {
+        parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder::try_new(
+            fs::File::open(path).unwrap(),
+        )
+        .unwrap()
+        .build()
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+    } else {
+        arrow::ipc::reader::FileReader::try_new(fs::File::open(path).unwrap(), None)
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    };
+    arrow::compute::concat_batches(&batches[0].schema(), &batches).unwrap()
+}
+
+#[rstest]
+fn v4_columnar_matches_v3(
+    output_dir: TempDir,
+    #[values("parquet", "arrow")] extension: &str,
+    #[values("mbo", "tbbo", "definition")] schema: &str,
+    #[values(None, Some("--map-symbols"), Some("--pretty"))] extra_flag: Option<&str>,
+) {
+    let input = format!("{TEST_DATA_PATH}/test_data.{schema}.v3.dbn.zst");
+    let v4_input = upgrade_to_v4(&input, &output_dir);
+    let [v3, v4] = [("v3", &input), ("v4", &v4_input)].map(|(version, input)| {
+        let output = format!(
+            "{}/{version}.{extension}",
+            output_dir.path().to_str().unwrap()
+        );
+        cmd()
+            .args([input.as_str(), "--output", &output])
+            .args(extra_flag)
+            .assert()
+            .success()
+            .stderr(is_empty());
+        read_columnar(&output)
+    });
+    assert!(v3.num_rows() > 0);
+    assert_eq!(v4.num_columns(), v3.num_columns());
+    for field in v3.schema().fields() {
+        let name = field.name();
+        if name == "rtype" {
+            continue;
+        }
+        let v4_column = v4.column_by_name(name).unwrap();
+        let v3_column =
+            arrow::compute::cast(v3.column_by_name(name).unwrap(), v4_column.data_type()).unwrap();
+        assert_eq!(v4_column, &v3_column, "{name}");
+    }
+}
+
 #[rstest]
 fn v4_metadata(output_dir: TempDir) {
     let v4_input = upgrade_to_v4(
@@ -1505,7 +1560,6 @@ fn upgrade_fragment_to_v4() {
 #[case::bare_upgrade(&["--json", "--upgrade"], "a value is required")]
 #[case::downgrade(&["--json", "--upgrade", "3"], "Can't downgrade DBN version 4")]
 #[case::fragment_output(&["--fragment"], "fragment output isn't supported")]
-#[case::parquet(&["--parquet", "--output", "out.parquet"], "Parquet and Arrow output don't support")]
 #[case::split_by_symbol(
     &["--csv", "--split-by", "symbol", "--output-pattern", "{symbol}.csv"],
     "by symbol isn't supported"

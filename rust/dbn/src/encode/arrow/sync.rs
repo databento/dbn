@@ -29,25 +29,15 @@ use crate::{
 /// the DBN [`Schema`], `ts_out` flag, and version. Encoding a record of any other
 /// type returns an error.
 pub struct Encoder<B: ColumnarWriter> {
-    writer: B,
-    is_closed: bool,
-    schema: SchemaRef,
-    rows: Box<dyn Rows>,
-    symbol: Option<StringBuilder>,
-    pretty_px: bool,
-    batch_size: usize,
+    batches: Batches<B, dyn AnyRows>,
 }
 
 /// Builder for the columnar encoders. See [`ArrowEncoderBuilder`](crate::encode::arrow::EncoderBuilder)
 /// and [`ParquetEncoderBuilder`](crate::encode::parquet::EncoderBuilder).
 pub struct EncoderBuilder<B: ColumnarWriter> {
     writer: B::Inner,
-    batch_size: NonZeroUsize,
-    pretty_px: bool,
-    with_symbol: bool,
-    compression: Compression,
-    metadata: HashMap<String, String>,
-    extra_metadata: HashMap<String, String>,
+    options: Options,
+    metadata_json: Option<String>,
     schema: Option<Schema>,
     ts_out: bool,
     version: u8,
@@ -59,12 +49,8 @@ impl<B: ColumnarWriter> EncoderBuilder<B> {
     pub fn new(writer: B::Inner) -> Self {
         Self {
             writer,
-            batch_size: DEFAULT_BATCH_SIZE,
-            pretty_px: false,
-            with_symbol: false,
-            compression: Compression::None,
-            metadata: HashMap::new(),
-            extra_metadata: HashMap::new(),
+            options: Options::default(),
+            metadata_json: None,
             schema: None,
             ts_out: false,
             version: DBN_VERSION,
@@ -75,14 +61,14 @@ impl<B: ColumnarWriter> EncoderBuilder<B> {
     /// Sets the number of records per Arrow record batch.
     /// Defaults to 65,536.
     pub fn batch_size(mut self, size: NonZeroUsize) -> Self {
-        self.batch_size = size;
+        self.options.batch_size = size;
         self
     }
 
     /// Sets whether price fields are written as `Float64` (scaled). Defaults to
     /// `false` (`Int64` with fixed-point metadata).
     pub fn pretty_px(mut self, pretty_px: bool) -> Self {
-        self.pretty_px = pretty_px;
+        self.options.pretty_px = pretty_px;
         self
     }
 
@@ -93,7 +79,7 @@ impl<B: ColumnarWriter> EncoderBuilder<B> {
     /// [`encode_record`](EncodeRecord::encode_record) calls return an error;
     /// when `false`, `encode_record_with_sym` returns an error.
     pub fn with_symbol(mut self, with_symbol: bool) -> Self {
-        self.with_symbol = with_symbol;
+        self.options.with_symbol = with_symbol;
         self
     }
 
@@ -102,7 +88,7 @@ impl<B: ColumnarWriter> EncoderBuilder<B> {
     /// `Compression::Zstd` maps to Zstd level 3 for Parquet and to ZSTD body
     /// compression for Arrow IPC.
     pub fn compression(mut self, compression: Compression) -> Self {
-        self.compression = compression;
+        self.options.compression = compression;
         self
     }
 
@@ -111,11 +97,7 @@ impl<B: ColumnarWriter> EncoderBuilder<B> {
     /// Equivalent to calling [`schema()`](Self::schema), [`ts_out()`](Self::ts_out), and
     /// [`version()`](Self::version) with the respective fields.
     pub fn metadata(mut self, metadata: &Metadata) -> Self {
-        let mut json = String::new();
-        to_json_in_buf(&mut json, metadata, false, false, false);
-        // Drop the trailing newline that separates JSON lines
-        json.pop();
-        self.metadata = HashMap::from([(METADATA_KEY.to_owned(), json)]);
+        self.metadata_json = Some(metadata_json(metadata));
         self.schema = metadata.schema;
         self.ts_out = metadata.ts_out;
         self.version = metadata.version;
@@ -127,7 +109,7 @@ impl<B: ColumnarWriter> EncoderBuilder<B> {
     ///
     /// [`build()`](Self::build) returns an error if any key is `databento:metadata`.
     pub fn extra_metadata(mut self, extra_metadata: HashMap<String, String>) -> Self {
-        self.extra_metadata = extra_metadata;
+        self.options.extra_metadata = extra_metadata;
         self
     }
 
@@ -163,34 +145,14 @@ impl<B: ColumnarWriter> EncoderBuilder<B> {
                 "can't encode columnar format with mixed schemas; a single schema is required",
             ));
         };
-        if self.extra_metadata.contains_key(METADATA_KEY) {
-            return Err(Error::encode(format!(
-                "key '{METADATA_KEY}' is reserved for the DBN metadata"
-            )));
-        }
-        let mut metadata = self.metadata;
-        metadata.extend(self.extra_metadata);
-        let batch_size = self.batch_size.get();
-        let (mut fields, rows) = schema_dispatch!(
+        let (fields, rows) = schema_dispatch!(
             schema,
             version: self.version,
             ts_out: self.ts_out,
-            rows_for(self.pretty_px, batch_size)
+            rows_for(self.options.pretty_px, self.options.batch_size.get())
         );
-        let symbol = self.with_symbol.then(|| {
-            fields.push(Field::new("symbol", DataType::Utf8, true));
-            StringBuilder::with_capacity(batch_size, 0)
-        });
-        let schema = Arc::new(ArrowSchema::new_with_metadata(fields, metadata));
-        let writer = B::open(self.writer, schema.clone(), self.compression)?;
         Ok(Encoder {
-            writer,
-            is_closed: false,
-            schema,
-            rows,
-            symbol,
-            pretty_px: self.pretty_px,
-            batch_size,
+            batches: Batches::open(self.writer, fields, rows, self.options, self.metadata_json)?,
         })
     }
 }
@@ -203,17 +165,17 @@ impl<B: ColumnarWriter> Encoder<B> {
 
     /// Returns `true` if the encoder has been closed.
     pub fn is_closed(&self) -> bool {
-        self.is_closed
+        self.batches.is_closed()
     }
 
     /// Returns a reference to the underlying writer.
     pub fn get_ref(&self) -> &B::Inner {
-        self.writer.get_ref()
+        self.batches.get_ref()
     }
 
     /// Returns a mutable reference to the underlying writer.
     pub fn get_mut(&mut self) -> &mut B::Inner {
-        self.writer.get_mut()
+        self.batches.get_mut()
     }
 
     /// Flushes any buffered records and finalizes the file. Calling this a second
@@ -221,6 +183,181 @@ impl<B: ColumnarWriter> Encoder<B> {
     ///
     /// # Errors
     /// Returns an error if flushing or closing the writer fails.
+    pub fn close(&mut self) -> Result<()> {
+        self.batches.close()
+    }
+
+    fn append_record<R: DbnEncodable>(&mut self, record: &R, hint: &str) -> Result<()> {
+        self.batches
+            .append(|rows| rows.push(record, std::any::type_name::<R>()), hint)
+    }
+
+    fn encode_with_ts_out<R: DbnEncodable + v3::HasRType + crate::RecordMut + Clone>(
+        &mut self,
+        rec: &R,
+        ts_out: u64,
+    ) -> Result<()> {
+        self.encode_record(&crate::WithTsOut::new(rec.clone(), ts_out))
+    }
+}
+
+impl<B: ColumnarWriter> EncodeRecord for Encoder<B> {
+    fn encode_record<R: DbnEncodable>(&mut self, record: &R) -> Result<()> {
+        self.append_record(record, "encode_record_with_sym")
+    }
+
+    fn flush(&mut self) -> Result<()> {
+        self.batches.flush()
+    }
+}
+
+impl<B: ColumnarWriter> EncodeRecordRef for Encoder<B> {
+    fn encode_record_ref(&mut self, record: RecordRef) -> Result<()> {
+        rtype_dispatch!(record, self.append_record("encode_ref_with_sym"))?
+    }
+
+    unsafe fn encode_record_ref_ts_out(&mut self, record: RecordRef, ts_out: bool) -> Result<()> {
+        rtype_dispatch!(record, ts_out: ts_out, self.encode_record())?
+    }
+
+    fn encode_record_ref_with_ts_out(&mut self, record: RecordRef, ts_out: u64) -> Result<()> {
+        rtype_dispatch!(record, self.encode_with_ts_out(ts_out))?
+    }
+}
+
+impl<B: ColumnarWriter> EncodeDbn for Encoder<B> {}
+
+impl<B: ColumnarWriter> EncodeRecordTextExt for Encoder<B> {
+    fn encode_record_with_sym<R: DbnEncodable>(
+        &mut self,
+        record: &R,
+        symbol: Option<&str>,
+    ) -> Result<()> {
+        self.batches.append_with_sym(
+            |rows| rows.push(record, std::any::type_name::<R>()),
+            symbol,
+            "encode_record",
+        )
+    }
+}
+
+impl<B: ColumnarWriter> Drop for Encoder<B> {
+    fn drop(&mut self) {
+        // Best effort: call `close()` to surface errors
+        let _ = self.close();
+    }
+}
+
+pub(super) struct Options {
+    pub batch_size: NonZeroUsize,
+    pub pretty_px: bool,
+    pub with_symbol: bool,
+    pub compression: Compression,
+    pub extra_metadata: HashMap<String, String>,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            batch_size: DEFAULT_BATCH_SIZE,
+            pretty_px: false,
+            with_symbol: false,
+            compression: Compression::None,
+            extra_metadata: HashMap::new(),
+        }
+    }
+}
+
+pub(super) struct Batches<B, R: ?Sized> {
+    writer: B,
+    is_closed: bool,
+    schema: SchemaRef,
+    rows: Box<R>,
+    symbol: Option<StringBuilder>,
+    pretty_px: bool,
+    batch_size: usize,
+}
+
+impl<B: ColumnarWriter, R: Rows + ?Sized> Batches<B, R> {
+    pub fn open(
+        writer: B::Inner,
+        mut fields: Vec<Field>,
+        rows: Box<R>,
+        options: Options,
+        metadata_json: Option<String>,
+    ) -> Result<Self> {
+        if options.extra_metadata.contains_key(METADATA_KEY) {
+            return Err(Error::encode(format!(
+                "key '{METADATA_KEY}' is reserved for the DBN metadata"
+            )));
+        }
+        let mut metadata = options.extra_metadata;
+        metadata.extend(metadata_json.map(|json| (METADATA_KEY.to_owned(), json)));
+        let batch_size = options.batch_size.get();
+        let symbol = options.with_symbol.then(|| {
+            fields.push(Field::new("symbol", DataType::Utf8, true));
+            StringBuilder::with_capacity(batch_size, 0)
+        });
+        let schema = Arc::new(ArrowSchema::new_with_metadata(fields, metadata));
+        let writer = B::open(writer, schema.clone(), options.compression)?;
+        Ok(Self {
+            writer,
+            is_closed: false,
+            schema,
+            rows,
+            symbol,
+            pretty_px: options.pretty_px,
+            batch_size,
+        })
+    }
+
+    pub fn is_closed(&self) -> bool {
+        self.is_closed
+    }
+
+    pub fn get_ref(&self) -> &B::Inner {
+        self.writer.get_ref()
+    }
+
+    pub fn get_mut(&mut self) -> &mut B::Inner {
+        self.writer.get_mut()
+    }
+
+    pub fn append(&mut self, push: impl FnOnce(&mut R) -> Result<()>, hint: &str) -> Result<()> {
+        self.writer()?;
+        if self.symbol.is_some() {
+            return Err(Error::encode(format!(
+                "Encoder configured with with_symbol(true); use {hint}"
+            )));
+        }
+        push(&mut self.rows)?;
+        self.write_batch_if_full()
+    }
+
+    pub fn append_with_sym(
+        &mut self,
+        push: impl FnOnce(&mut R) -> Result<()>,
+        symbol: Option<&str>,
+        hint: &str,
+    ) -> Result<()> {
+        self.writer()?;
+        let Some(symbol_column) = &mut self.symbol else {
+            return Err(Error::encode(format!(
+                "Encoder not configured with with_symbol(true); use {hint}"
+            )));
+        };
+        push(&mut self.rows)?;
+        symbol_column.append_option(symbol);
+        self.write_batch_if_full()
+    }
+
+    pub fn flush(&mut self) -> Result<()> {
+        if self.rows.len() > 0 {
+            self.write_batch()?;
+        }
+        self.writer()?.flush()
+    }
+
     pub fn close(&mut self) -> Result<()> {
         if self.is_closed {
             return Ok(());
@@ -241,23 +378,14 @@ impl<B: ColumnarWriter> Encoder<B> {
         }
     }
 
-    fn append(
-        &mut self,
-        record: &dyn Any,
-        type_name: &str,
-        symbol: Option<Option<&str>>,
-    ) -> Result<()> {
-        self.writer()?;
-        self.rows.push(record, type_name)?;
-        if let Some(symbol) = symbol {
-            self.symbol
-                .as_mut()
-                .expect("symbol column checked by caller")
-                .append_option(symbol);
-        }
+    fn write_batch(&mut self) -> Result<()> {
+        let batch = self.finish_batch()?;
+        self.writer()?.write(&batch)
+    }
+
+    fn write_batch_if_full(&mut self) -> Result<()> {
         if self.rows.len() >= self.batch_size {
-            let batch = self.finish_batch()?;
-            self.writer()?.write(&batch)?;
+            self.write_batch()?;
         }
         Ok(())
     }
@@ -271,76 +399,13 @@ impl<B: ColumnarWriter> Encoder<B> {
         RecordBatch::try_new(self.schema.clone(), columns)
             .map_err(|e| Error::arrow(e, "finishing Arrow batch"))
     }
-
-    fn encode_with_ts_out<R: DbnEncodable + v3::HasRType + crate::RecordMut + Clone>(
-        &mut self,
-        rec: &R,
-        ts_out: u64,
-    ) -> Result<()> {
-        self.encode_record(&crate::WithTsOut::new(rec.clone(), ts_out))
-    }
 }
 
-impl<B: ColumnarWriter> EncodeRecord for Encoder<B> {
-    fn encode_record<R: DbnEncodable>(&mut self, record: &R) -> Result<()> {
-        if self.symbol.is_some() {
-            return Err(Error::encode(
-                "Encoder configured with with_symbol(true); use encode_record_with_sym",
-            ));
-        }
-        self.append(record, std::any::type_name::<R>(), None)
-    }
-
-    fn flush(&mut self) -> Result<()> {
-        if self.rows.len() > 0 {
-            let batch = self.finish_batch()?;
-            self.writer()?.write(&batch)?;
-        }
-        self.writer()?.flush()
-    }
-}
-
-impl<B: ColumnarWriter> EncodeRecordRef for Encoder<B> {
-    fn encode_record_ref(&mut self, record: RecordRef) -> Result<()> {
-        if self.symbol.is_some() {
-            return Err(Error::encode(
-                "Encoder configured with with_symbol(true); use encode_ref_with_sym",
-            ));
-        }
-        rtype_dispatch!(record, self.encode_record())?
-    }
-
-    unsafe fn encode_record_ref_ts_out(&mut self, record: RecordRef, ts_out: bool) -> Result<()> {
-        rtype_dispatch!(record, ts_out: ts_out, self.encode_record())?
-    }
-
-    fn encode_record_ref_with_ts_out(&mut self, record: RecordRef, ts_out: u64) -> Result<()> {
-        rtype_dispatch!(record, self.encode_with_ts_out(ts_out))?
-    }
-}
-
-impl<B: ColumnarWriter> EncodeDbn for Encoder<B> {}
-
-impl<B: ColumnarWriter> EncodeRecordTextExt for Encoder<B> {
-    fn encode_record_with_sym<R: DbnEncodable>(
-        &mut self,
-        record: &R,
-        symbol: Option<&str>,
-    ) -> Result<()> {
-        if self.symbol.is_none() {
-            return Err(Error::encode(
-                "Encoder not configured with with_symbol(true); use encode_record",
-            ));
-        }
-        self.append(record, std::any::type_name::<R>(), Some(symbol))
-    }
-}
-
-impl<B: ColumnarWriter> Drop for Encoder<B> {
-    fn drop(&mut self) {
-        // Best effort: call `close()` to surface errors
-        let _ = self.close();
-    }
+pub(super) fn metadata_json(metadata: &Metadata) -> String {
+    let mut json = String::new();
+    to_json_in_buf(&mut json, metadata, false, false, false);
+    json.pop();
+    json
 }
 
 /// Default number of records buffered before a batch is written.
@@ -384,18 +449,19 @@ pub trait ColumnarWriter: private::Sealed + Sized {
     fn get_mut(&mut self) -> &mut Self::Inner;
 }
 
-/// The records buffered between batches, typed on the record type fixed at build time
-/// so a batch's columns are built in one typed pass.
-trait Rows: Send {
-    fn push(&mut self, record: &dyn Any, type_name: &str) -> Result<()>;
+pub(super) trait Rows: Send {
     fn len(&self) -> usize;
     /// Builds the columns from the buffered records and clears the buffer.
     fn take_columns(&mut self, pretty_px: bool, out: &mut Vec<ArrayRef>);
 }
 
+trait AnyRows: Rows {
+    fn push(&mut self, record: &dyn Any, type_name: &str) -> Result<()>;
+}
+
 struct TypedRows<R>(Vec<R>);
 
-impl<R> Rows for TypedRows<R>
+impl<R> AnyRows for TypedRows<R>
 where
     R: ArrowSerialize + v3::HasRType + Clone + Send + 'static,
 {
@@ -410,7 +476,12 @@ where
         self.0.push(record.clone());
         Ok(())
     }
+}
 
+impl<R> Rows for TypedRows<R>
+where
+    R: ArrowSerialize + v3::HasRType + Clone + Send + 'static,
+{
     fn len(&self) -> usize {
         self.0.len()
     }
@@ -421,7 +492,7 @@ where
     }
 }
 
-fn rows_for<R>(pretty_px: bool, capacity: usize) -> (Vec<Field>, Box<dyn Rows>)
+fn rows_for<R>(pretty_px: bool, capacity: usize) -> (Vec<Field>, Box<dyn AnyRows>)
 where
     R: ArrowSerialize + v3::HasRType + Clone + Send + 'static,
 {

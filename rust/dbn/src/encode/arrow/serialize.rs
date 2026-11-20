@@ -11,13 +11,14 @@ use arrow::array::{
     StringBuilder, TimestampNanosecondArray, UInt8Array,
 };
 use arrow::datatypes::{
-    DataType, Field, Int16Type, Int32Type, Int64Type, Int8Type, Schema, SchemaRef, TimeUnit,
-    UInt16Type, UInt32Type, UInt64Type, UInt8Type,
+    DataType, Field, Float32Type, Float64Type, Int16Type, Int32Type, Int64Type, Int8Type, Schema,
+    SchemaRef, TimeUnit, UInt16Type, UInt32Type, UInt64Type, UInt8Type,
 };
 
 use crate::enums::{SecurityUpdateAction, UserDefinedInstrument};
 use crate::pretty::px_to_f64;
 use crate::record::{c_chars_to_str, HasRType, WithTsOut};
+use crate::v4::types::CStr;
 use crate::{FlagSet, FIXED_PRICE_SCALE, UNDEF_PRICE};
 
 /// The field metadata key holding the scale of fixed-precision price columns.
@@ -173,6 +174,8 @@ impl_arrow_field_primitive! {
     i16 => Int16Type,
     i32 => Int32Type,
     i64 => Int64Type,
+    f32 => Float32Type,
+    f64 => Float64Type,
 }
 
 impl ArrowField for FlagSet {
@@ -213,8 +216,8 @@ macro_rules! impl_arrow_field_char_enum {
 impl_arrow_field_char_enum!(SecurityUpdateAction, UserDefinedInstrument);
 
 impl<const N: usize> ArrowField for [c_char; N] {
-    fn fields(name: &str, _pretty_px: bool, out: &mut Vec<Field>) {
-        out.push(Field::new(name, DataType::Utf8, false));
+    fn fields(name: &str, pretty_px: bool, out: &mut Vec<Field>) {
+        <CStr as ArrowField<&str>>::fields(name, pretty_px, out);
     }
 
     fn columns<R>(
@@ -226,6 +229,22 @@ impl<const N: usize> ArrowField for [c_char; N] {
         let values = rows
             .iter()
             .map(|r| c_chars_to_str(get(r)).unwrap_or_default());
+        out.push(Arc::new(StringArray::from_iter_values(values)));
+    }
+}
+
+impl<'a> ArrowField<&'a str> for CStr {
+    fn fields(name: &str, _pretty_px: bool, out: &mut Vec<Field>) {
+        out.push(Field::new(name, DataType::Utf8, false));
+    }
+
+    fn columns<R>(
+        rows: &[R],
+        get: impl Fn(&R) -> &&'a str + Copy,
+        _pretty_px: bool,
+        out: &mut Vec<ArrayRef>,
+    ) {
+        let values = rows.iter().map(|r| *get(r));
         out.push(Arc::new(StringArray::from_iter_values(values)));
     }
 }

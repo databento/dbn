@@ -10,8 +10,8 @@ use dbn::{
         DbnMetadata, DecodeRecordRef,
     },
     encode::{
-        csv, dbn as dbn_encode, json, DynWriter, NoSchemaBehavior, OutputEncoding, SchemaSplitter,
-        Splitter, TimeSplitter,
+        arrow, csv, dbn as dbn_encode, json, parquet, DynWriter, NoSchemaBehavior, OutputEncoding,
+        SchemaSplitter, Splitter, TimeSplitter,
     },
     v4::{self, framing::is_framing_rtype},
     Metadata, Schema, SymbolIndex, TsSymbolMap, VersionUpgradePolicy,
@@ -19,7 +19,8 @@ use dbn::{
 
 use crate::{infer_encoding, output_from_args, Args, InferredEncoding, SplitBy};
 
-type Writer = DynWriter<'static, Box<dyn io::Write + Send>>;
+type RawWriter = Box<dyn io::Write + Send>;
+type Writer = DynWriter<'static, RawWriter>;
 
 #[allow(
     clippy::large_enum_variant,
@@ -29,6 +30,8 @@ enum Encoder {
     Dbn(dbn_encode::v4::Encoder<Writer>),
     Csv(csv::v4::Encoder<Writer>),
     Json(json::v4::Encoder<Writer>),
+    Parquet(parquet::v4::Encoder<RawWriter>),
+    Arrow(arrow::v4::Encoder<RawWriter>),
 }
 
 pub struct FragDecoder<D> {
@@ -137,7 +140,7 @@ where
 
 impl Encoder {
     fn new(
-        writer: Box<dyn io::Write + Send>,
+        writer: RawWriter,
         inferred: InferredEncoding,
         args: &Args,
         metadata: &Metadata,
@@ -147,24 +150,46 @@ impl Encoder {
                 "DBN version 4 fragment output isn't supported yet",
             ));
         }
-        let writer = DynWriter::new(writer, inferred.compression)?;
+        let compression = inferred.compression;
         let pretty = args.should_pretty_print;
         match inferred.encoding {
-            OutputEncoding::Dbn => dbn_encode::v4::Encoder::new(writer, metadata).map(Self::Dbn),
-            OutputEncoding::Csv => csv::v4::Encoder::builder(writer, metadata)
-                .delimiter(inferred.delimiter)
-                .write_header(args.write_header)
-                .use_pretty_px(pretty)
-                .use_pretty_ts(pretty)
-                .with_symbol(args.map_symbols)
-                .build()
-                .map(Self::Csv),
-            OutputEncoding::Json => {
-                json::v4::Encoder::new(writer, metadata, pretty, pretty, pretty).map(Self::Json)
+            OutputEncoding::Dbn => {
+                dbn_encode::v4::Encoder::new(DynWriter::new(writer, compression)?, metadata)
+                    .map(Self::Dbn)
             }
-            _ => Err(dbn::Error::encode(
-                "Parquet and Arrow output don't support DBN version 4 yet",
-            )),
+            OutputEncoding::Csv => {
+                csv::v4::Encoder::builder(DynWriter::new(writer, compression)?, metadata)
+                    .delimiter(inferred.delimiter)
+                    .write_header(args.write_header)
+                    .use_pretty_px(pretty)
+                    .use_pretty_ts(pretty)
+                    .with_symbol(args.map_symbols)
+                    .build()
+                    .map(Self::Csv)
+            }
+            OutputEncoding::Json => json::v4::Encoder::new(
+                DynWriter::new(writer, compression)?,
+                metadata,
+                pretty,
+                pretty,
+                pretty,
+            )
+            .map(Self::Json),
+            OutputEncoding::Parquet => parquet::v4::Encoder::builder(writer, metadata)
+                .pretty_px(pretty)
+                .with_symbol(args.map_symbols)
+                .compression(compression)
+                .build()
+                .map(Self::Parquet),
+            OutputEncoding::Arrow => arrow::v4::Encoder::builder(writer, metadata)
+                .pretty_px(pretty)
+                .with_symbol(args.map_symbols)
+                .compression(compression)
+                .build()
+                .map(Self::Arrow),
+            encoding => Err(dbn::Error::encode(format!(
+                "{encoding:?} output doesn't support DBN version 4"
+            ))),
         }
     }
 
@@ -181,6 +206,12 @@ impl Encoder {
             (Self::Json(encoder), Some(symbol_map)) => encoder
                 .encode_ref_with_sym(record, symbol_map.get_for_rec(&record).map(String::as_str)),
             (Self::Json(encoder), None) => encoder.encode_record_ref(record),
+            (Self::Parquet(encoder), Some(symbol_map)) => encoder
+                .encode_ref_with_sym(record, symbol_map.get_for_rec(&record).map(String::as_str)),
+            (Self::Parquet(encoder), None) => encoder.encode_record_ref(record),
+            (Self::Arrow(encoder), Some(symbol_map)) => encoder
+                .encode_ref_with_sym(record, symbol_map.get_for_rec(&record).map(String::as_str)),
+            (Self::Arrow(encoder), None) => encoder.encode_record_ref(record),
         }
     }
 
@@ -202,6 +233,8 @@ impl Encoder {
                 encoder.flush()?;
                 encoder.get_mut().finish()
             }
+            Self::Parquet(mut encoder) => encoder.close(),
+            Self::Arrow(mut encoder) => encoder.close(),
         }
     }
 }

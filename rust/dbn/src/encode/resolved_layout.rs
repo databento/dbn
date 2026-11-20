@@ -20,8 +20,18 @@ pub(crate) struct ResolvedStreamLayout {
 pub(crate) struct ResolvedLayout {
     pub rtype: u16,
     pub record_size: u16,
-    /// In display order
+    // In display order
     pub fields: Vec<ResolvedField>,
+    /// The scalars of `fields` flattened in display order.
+    pub columns: Vec<ResolvedColumn>,
+}
+
+/// A scalar named for flat, tabular output: nested struct fields drop the struct's
+/// name and array elements suffix the zero-padded index, e.g. `bid_px_00`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ResolvedColumn {
+    pub name: String,
+    pub scalar: ResolvedScalar,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,7 +49,7 @@ pub(crate) enum ResolvedValue {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ResolvedScalar {
-    ty: ScalarType,
+    pub ty: ScalarType,
     pub field_id: u16,
     offset: u16,
     size: u16,
@@ -75,9 +85,7 @@ impl ResolvedStreamLayout {
 
     pub fn layout_for(&self, record: RecordRef<'_, v4::RecordHeader>) -> Result<&ResolvedLayout> {
         let layout = self.get(record.header().rtype)?;
-        if record.as_ref().len() < usize::from(layout.record_size) {
-            return Err(Error::encode("record is shorter than its layout"));
-        }
+        layout.bytes(record.as_ref())?;
         Ok(layout)
     }
 }
@@ -86,11 +94,23 @@ impl ResolvedLayout {
     /// `layout` must be valid, e.g. through `validate_for_metadata`. Returns `None` if
     /// `rec` contains a field the encoders don't support.
     fn new(layout: &StreamLayout, rec: &RecordLayout) -> Option<Self> {
+        let fields = resolve_fields(layout, &rec.field_defs, &rec.field_names, 0)?;
+        let mut columns = Vec::new();
+        for field in &fields {
+            push_columns(&field.name, &field.value, "", &mut columns);
+        }
         Some(Self {
             rtype: rec.rtype,
             record_size: rec.record_size(),
-            fields: resolve_fields(layout, &rec.field_defs, &rec.field_names, 0)?,
+            fields,
+            columns,
         })
+    }
+
+    pub fn bytes<'a>(&self, record: &'a [u8]) -> Result<&'a [u8]> {
+        record
+            .get(..usize::from(self.record_size))
+            .ok_or_else(|| Error::encode("record is shorter than its layout"))
     }
 }
 
@@ -110,11 +130,37 @@ impl ResolvedScalar {
     /// Decodes the scalar from a record [`ResolvedStreamLayout::layout_for`] accepted.
     /// `None` only for non-UTF-8 in a string.
     pub fn read<'a>(&self, record: &'a [u8]) -> Option<ScalarValue<'a>> {
+        self.ty.decode(self.bytes(record), -9)
+    }
+
+    #[cfg(feature = "arrow")]
+    pub fn decode<'a, T: fields::DecodeField>(&self, record: &'a [u8]) -> Option<T::Value<'a>> {
+        T::decode(self.bytes(record), -9)
+    }
+
+    fn bytes<'a>(&self, record: &'a [u8]) -> &'a [u8] {
         // `layout_for` checked the record holds its layout's `record_size`, which bounds
         // every resolved field
-        let bytes = window(record, self.offset, self.size).unwrap();
-        // `new` only admits a scale of -9
-        self.ty.decode(bytes, -9)
+        window(record, self.offset, self.size).unwrap()
+    }
+}
+
+fn push_columns(name: &str, value: &ResolvedValue, suffix: &str, out: &mut Vec<ResolvedColumn>) {
+    match value {
+        ResolvedValue::Scalar(scalar) => out.push(ResolvedColumn {
+            name: format!("{name}{suffix}"),
+            scalar: scalar.clone(),
+        }),
+        ResolvedValue::Struct(fields) => {
+            for field in fields {
+                push_columns(&field.name, &field.value, suffix, out);
+            }
+        }
+        ResolvedValue::Array(elems) => {
+            for (i, elem) in elems.iter().enumerate() {
+                push_columns(name, elem, &format!("{suffix}_{i:02}"), out);
+            }
+        }
     }
 }
 

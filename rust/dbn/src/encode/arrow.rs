@@ -11,13 +11,14 @@ pub(crate) mod serialize;
 mod sync;
 #[cfg(test)]
 mod tests;
+pub mod v4;
 
 use std::io::Write;
 
-use ::arrow::datatypes::SchemaRef;
-use ::arrow::ipc::writer::{FileWriter, IpcWriteOptions};
-use ::arrow::ipc::CompressionType;
-use ::arrow::record_batch::RecordBatch;
+use arrow::datatypes::SchemaRef;
+use arrow::ipc::writer::{FileWriter, IpcWriteOptions};
+use arrow::ipc::CompressionType;
+use arrow::record_batch::RecordBatch;
 
 pub use serialize::ArrowSerialize;
 #[doc(hidden)]

@@ -15,17 +15,25 @@ use rstest::rstest;
 use time::macros::date;
 
 use super::sync::EncoderBuilder;
+use super::v4::ColumnarEncoderBuilder as V4EncoderBuilder;
 use super::{ColumnarWriter, IpcFile, METADATA_KEY};
-use crate::decode::dbn::Decoder as DbnDecoder;
+use crate::decode::dbn::{
+    fsm::DbnFsm, tests::metadata_v4, v4::Decoder as V4Decoder, Decoder as DbnDecoder,
+};
+use crate::decode::{DbnMetadata, DecodeRecordRef};
 use crate::encode::{
     DbnEncoder, EncodeDbn, EncodeRecord, EncodeRecordRef, EncodeRecordTextExt, JsonEncoder,
 };
 use crate::enums::rtype;
 use crate::metadata::{MappingInterval, SymbolMapping};
 use crate::record::{MboMsg, RecordHeader, TradeMsg, WithTsOut};
+use crate::test_utils::{
+    as_ref, mbo_v4, trade_v4, trade_v4_with_sale_condition, trades_with_sale_condition,
+};
+use crate::v4::{self, types::Char};
 use crate::{
-    Compression, Metadata, RecordRef, SType, Schema, FIXED_PRICE_SCALE, UNDEF_PRICE,
-    UNDEF_TIMESTAMP,
+    Compression, Metadata, RecordRef, SType, Schema, VersionUpgradePolicy, FIXED_PRICE_SCALE,
+    UNDEF_PRICE, UNDEF_TIMESTAMP,
 };
 
 /// One of the two columnar formats, with the readers the tests need.
@@ -729,4 +737,230 @@ fn test_dyn_encoder_finish_surfaces_write_error() {
     .unwrap();
     encoder.encode_record(&make_mbo(1, 100)).unwrap();
     assert!(encoder.finish().is_err());
+}
+
+fn encode_v3_and_v4<F: Format>(
+    dbn: &[u8],
+    pretty_px: bool,
+    symbol: Option<&str>,
+) -> (Vec<u8>, Vec<u8>) {
+    let mut v3_buf = Vec::new();
+    {
+        let mut decoder = DbnDecoder::new(dbn).unwrap();
+        let metadata = decoder.metadata().clone();
+        let mut encoder = EncoderBuilder::<F::File<_>>::new(&mut v3_buf)
+            .metadata(&metadata)
+            .pretty_px(pretty_px)
+            .with_symbol(symbol.is_some())
+            .build()
+            .unwrap();
+        while let Some(record) = decoder.decode_record_ref().unwrap() {
+            // SAFETY: `ts_out` is from the metadata
+            unsafe {
+                if symbol.is_some() {
+                    encoder.encode_ref_ts_out_with_sym(record, metadata.ts_out, symbol)
+                } else {
+                    encoder.encode_record_ref_ts_out(record, metadata.ts_out)
+                }
+            }
+            .unwrap();
+        }
+        encoder.close().unwrap();
+    }
+    let mut v4_buf = Vec::new();
+    {
+        let fsm = DbnFsm::builder()
+            .header::<v4::RecordHeader>()
+            .upgrade_policy(VersionUpgradePolicy::UpgradeToV4)
+            .build()
+            .unwrap();
+        let mut decoder = V4Decoder::with_fsm(dbn, fsm).unwrap();
+        let metadata = decoder.metadata().clone();
+        let mut encoder = V4EncoderBuilder::<F::File<_>>::new(&mut v4_buf, &metadata)
+            .pretty_px(pretty_px)
+            .with_symbol(symbol.is_some())
+            .build()
+            .unwrap();
+        while let Some(record) = decoder.decode_record_ref().unwrap() {
+            if symbol.is_some() {
+                encoder.encode_ref_with_sym(record, symbol)
+            } else {
+                encoder.encode_record_ref(record)
+            }
+            .unwrap();
+        }
+        encoder.close().unwrap();
+    }
+    (v3_buf, v4_buf)
+}
+
+fn assert_v4_matches_v3<F: Format>(dbn: &[u8], pretty_px: bool, symbol: Option<&str>) {
+    let (v3, v4) = encode_v3_and_v4::<F>(dbn, pretty_px, symbol);
+    let (v3_schema, v3_batch) = F::read(&v3);
+    let (v4_schema, v4_batch) = F::read(&v4);
+    assert!(v3_batch.num_rows() > 0);
+    assert_eq!(v4_schema.fields().len(), v3_schema.fields().len());
+    for v3_field in v3_schema.fields() {
+        let name = v3_field.name();
+        let v4_field = v4_schema.field_with_name(name).unwrap();
+        assert_eq!(v4_field.is_nullable(), v3_field.is_nullable(), "{name}");
+        assert_eq!(v4_field.metadata(), v3_field.metadata(), "{name}");
+        if name == "rtype" {
+            continue;
+        }
+        let v4_column = v4_batch.column_by_name(name).unwrap();
+        let v3_column = ::arrow::compute::cast(
+            v3_batch.column_by_name(name).unwrap(),
+            v4_column.data_type(),
+        )
+        .unwrap();
+        assert_eq!(v4_column, &v3_column, "{name}");
+    }
+}
+
+#[cfg(feature = "zstd")]
+#[rstest]
+#[case::arrow(Arrow)]
+#[cfg_attr(feature = "parquet", case::parquet(Parquet))]
+fn test_v4_matches_v3<F: Format>(
+    #[case] _format: F,
+    #[values(
+        "mbo",
+        "mbp-1",
+        "mbp-10",
+        "tbbo",
+        "trades",
+        "bbo-1s",
+        "cbbo-1s",
+        "cmbp-1",
+        "ohlcv-1s",
+        "definition",
+        "imbalance",
+        "statistics",
+        "status"
+    )]
+    schema: &str,
+    #[values(false, true)] pretty_px: bool,
+    #[values(None, Some("ESM4"))] symbol: Option<&str>,
+) {
+    let path = format!(
+        "{}/test_data.{schema}.v3.dbn.zst",
+        crate::decode::tests::TEST_DATA_PATH
+    );
+    let dbn = zstd::decode_all(std::fs::File::open(path).unwrap()).unwrap();
+    assert_v4_matches_v3::<F>(&dbn, pretty_px, symbol);
+}
+
+#[rstest]
+#[case::arrow(Arrow)]
+#[cfg_attr(feature = "parquet", case::parquet(Parquet))]
+fn test_v4_ts_out_matches_v3<F: Format>(#[case] _format: F) {
+    let mut metadata = test_metadata();
+    metadata.ts_out = true;
+    let mut dbn = Vec::new();
+    let mut encoder = DbnEncoder::new(&mut dbn, &metadata).unwrap();
+    for i in 0..3 {
+        encoder
+            .encode_record(&WithTsOut::new(make_mbo(i, 100), 1_700_000_000_000_000_000))
+            .unwrap();
+    }
+    assert_v4_matches_v3::<F>(&dbn, false, None);
+}
+
+#[rstest]
+#[case::arrow(Arrow)]
+#[cfg_attr(feature = "parquet", case::parquet(Parquet))]
+fn test_v4_extension_field_columns<F: Format>(#[case] _format: F) {
+    let metadata = trades_with_sale_condition::<[Char; 4]>();
+    let record = trade_v4_with_sale_condition(&metadata, b"@\0T\t");
+    let mut buf = Vec::new();
+    {
+        let mut encoder = V4EncoderBuilder::<F::File<_>>::new(&mut buf, &metadata)
+            .build()
+            .unwrap();
+        encoder.encode_record_ref(as_ref(&record)).unwrap();
+        encoder.close().unwrap();
+    }
+    let (schema, batch) = F::read(&buf);
+    let names: Vec<_> = schema.fields().iter().map(|f| f.name().as_str()).collect();
+    assert_eq!(
+        names[names.len() - 5..],
+        [
+            "sequence",
+            "sale_condition_00",
+            "sale_condition_01",
+            "sale_condition_02",
+            "sale_condition_03"
+        ]
+    );
+    let sale_condition: Vec<_> = (0..4)
+        .map(|i| column::<StringArray>(&batch, &format!("sale_condition_{i:02}")).value(0))
+        .collect();
+    assert_eq!(sale_condition, ["@", "", "T", "\t"]);
+}
+
+#[rstest]
+#[case::arrow(Arrow)]
+#[cfg_attr(feature = "parquet", case::parquet(Parquet))]
+fn test_v4_mixed_rtypes_error<F: Format>(#[case] _format: F) {
+    let metadata = metadata_v4(Schema::Mbo);
+    let mut buf = Vec::new();
+    let mut encoder = V4EncoderBuilder::<F::File<_>>::new(&mut buf, &metadata)
+        .build()
+        .unwrap();
+    encoder.encode_record(&mbo_v4()).unwrap();
+    let res = encoder.encode_record(&trade_v4());
+    assert!(
+        matches!(&res, Err(crate::Error::Encode(msg)) if msg.contains("Mixed rtypes")),
+        "{res:?}"
+    );
+}
+
+#[rstest]
+#[case::arrow(Arrow)]
+#[cfg_attr(feature = "parquet", case::parquet(Parquet))]
+fn test_v4_requires_schema<F: Format>(#[case] _format: F) {
+    let mut metadata = metadata_v4(Schema::Mbo);
+    metadata.schema = None;
+    let res = V4EncoderBuilder::<F::File<_>>::new(Vec::new(), &metadata).build();
+    assert!(
+        matches!(&res, Err(crate::Error::Encode(msg)) if msg.contains("single schema")),
+        "{:?}",
+        res.err()
+    );
+}
+
+#[rstest]
+#[case::arrow(Arrow)]
+#[cfg_attr(feature = "parquet", case::parquet(Parquet))]
+fn test_v4_batch_flushing<F: Format>(#[case] _format: F) {
+    let mut dbn = Vec::new();
+    let mut encoder = DbnEncoder::new(&mut dbn, &test_metadata()).unwrap();
+    for i in 0..10 {
+        encoder.encode_record(&make_mbo(i, 100)).unwrap();
+    }
+    let fsm = DbnFsm::builder()
+        .header::<v4::RecordHeader>()
+        .upgrade_policy(VersionUpgradePolicy::UpgradeToV4)
+        .build()
+        .unwrap();
+    let mut decoder = V4Decoder::with_fsm(dbn.as_slice(), fsm).unwrap();
+    let metadata = decoder.metadata().clone();
+    let mut buf = Vec::new();
+    {
+        let mut encoder = V4EncoderBuilder::<F::File<_>>::new(&mut buf, &metadata)
+            .batch_size(NonZeroUsize::new(3).unwrap())
+            .build()
+            .unwrap();
+        while let Some(record) = decoder.decode_record_ref().unwrap() {
+            encoder.encode_record_ref(record).unwrap();
+            if record.header().instrument_id == 4 {
+                encoder.flush().unwrap();
+            }
+        }
+        encoder.close().unwrap();
+    }
+    let (_, batch) = F::read(&buf);
+    let ids = column::<::arrow::array::UInt64Array>(&batch, "instrument_id");
+    assert_eq!(ids.values().as_ref(), (0..10).collect::<Vec<u64>>());
 }

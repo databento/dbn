@@ -51,8 +51,7 @@ pub struct Upgrader {
 
 impl Upgrader {
     pub(crate) fn new(version: u8, dst: &StreamLayout, schema: Option<Schema>) -> Self {
-        let schema_rec =
-            schema.and_then(|s| dst.record_layouts.iter().find(|rec| rec.schema == s as u16));
+        let schema_rec = schema.and_then(|s| dst.schema_record_layout(s));
         let ts_out = dst
             .record_layouts
             .iter()

@@ -6,7 +6,7 @@ use csv::Writer;
 
 use super::serialize::{write_c_char_field, write_px_field, write_ts_field, WriteField};
 use crate::{
-    encode::resolved_layout::{ResolvedField, ResolvedStreamLayout, ResolvedValue},
+    encode::resolved_layout::{ResolvedColumn, ResolvedStreamLayout},
     record::HasRType,
     v4::{self, fields::ScalarValue},
     Error, Metadata, RecordRef, Result,
@@ -154,7 +154,9 @@ where
     /// there's an error writing to `writer`.
     pub fn encode_header(&mut self, rtype: u16) -> Result<()> {
         let layout = self.layout.get(rtype)?;
-        write_header(&mut self.writer, &layout.fields, "")?;
+        for column in &layout.columns {
+            self.writer.write_field(&column.name)?;
+        }
         if self.with_symbol {
             self.writer.write_field("symbol")?;
         }
@@ -267,10 +269,10 @@ where
         let writer = &mut self.writer;
         let bytes = record.as_ref();
         match (self.use_pretty_px, self.use_pretty_ts) {
-            (true, true) => write_fields::<_, true, true>(writer, &layout.fields, bytes),
-            (true, false) => write_fields::<_, true, false>(writer, &layout.fields, bytes),
-            (false, true) => write_fields::<_, false, true>(writer, &layout.fields, bytes),
-            (false, false) => write_fields::<_, false, false>(writer, &layout.fields, bytes),
+            (true, true) => write_fields::<_, true, true>(writer, &layout.columns, bytes),
+            (true, false) => write_fields::<_, true, false>(writer, &layout.columns, bytes),
+            (false, true) => write_fields::<_, false, true>(writer, &layout.columns, bytes),
+            (false, false) => write_fields::<_, false, false>(writer, &layout.columns, bytes),
         }
         .and_then(|()| {
             if self.with_symbol {
@@ -287,66 +289,18 @@ where
     }
 }
 
-fn write_header<W: io::Write>(
-    writer: &mut Writer<W>,
-    fields: &[ResolvedField],
-    suffix: &str,
-) -> csv::Result<()> {
-    for field in fields {
-        write_value_header(writer, &field.name, &field.value, suffix)?;
-    }
-    Ok(())
-}
-
-fn write_value_header<W: io::Write>(
-    writer: &mut Writer<W>,
-    name: &str,
-    value: &ResolvedValue,
-    suffix: &str,
-) -> csv::Result<()> {
-    match value {
-        ResolvedValue::Scalar { .. } => writer.write_field(format!("{name}{suffix}")),
-        ResolvedValue::Struct(fields) => write_header(writer, fields, suffix),
-        ResolvedValue::Array(elems) => {
-            for (i, elem) in elems.iter().enumerate() {
-                write_value_header(writer, name, elem, &format!("{suffix}_{i:02}"))?;
-            }
-            Ok(())
-        }
-    }
-}
-
 fn write_fields<W: io::Write, const PRETTY_PX: bool, const PRETTY_TS: bool>(
     writer: &mut Writer<W>,
-    fields: &[ResolvedField],
+    columns: &[ResolvedColumn],
     bytes: &[u8],
 ) -> csv::Result<()> {
-    for field in fields {
-        write_value::<_, PRETTY_PX, PRETTY_TS>(writer, &field.value, bytes)?;
+    for column in columns {
+        match column.scalar.read(bytes) {
+            Some(value) => write_scalar::<_, PRETTY_PX, PRETTY_TS>(writer, value)?,
+            None => writer.write_field("")?,
+        }
     }
     Ok(())
-}
-
-fn write_value<W: io::Write, const PRETTY_PX: bool, const PRETTY_TS: bool>(
-    writer: &mut Writer<W>,
-    value: &ResolvedValue,
-    bytes: &[u8],
-) -> csv::Result<()> {
-    match value {
-        ResolvedValue::Scalar(scalar) => match scalar.read(bytes) {
-            Some(value) => write_scalar::<_, PRETTY_PX, PRETTY_TS>(writer, value),
-            None => writer.write_field(""),
-        },
-        ResolvedValue::Struct(fields) => {
-            write_fields::<_, PRETTY_PX, PRETTY_TS>(writer, fields, bytes)
-        }
-        ResolvedValue::Array(elems) => {
-            for elem in elems {
-                write_value::<_, PRETTY_PX, PRETTY_TS>(writer, elem, bytes)?;
-            }
-            Ok(())
-        }
-    }
 }
 
 fn write_scalar<W: io::Write, const PRETTY_PX: bool, const PRETTY_TS: bool>(

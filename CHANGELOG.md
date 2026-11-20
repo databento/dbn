@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.75.1 - Upcoming
+## 0.76.0 - Upcoming
+
+### Enhancements
+- Added DBN version 4 support to Arrow IPC and Parquet encoding and to the `dbn` CLI's
+  `--arrow` and `--parquet` output
 
 ### Bug fixes
 - Fixed formatting `Px` with a precision of 0, which printed the raw fixed-precision

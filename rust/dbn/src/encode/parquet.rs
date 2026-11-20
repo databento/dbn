@@ -79,3 +79,14 @@ fn codec(compression: Compression) -> Codec {
         ),
     }
 }
+
+/// Encoding DBN version 4 records into Apache Parquet.
+pub mod v4 {
+    use super::ParquetFile;
+    use crate::encode::arrow::v4::{ColumnarEncoder, ColumnarEncoderBuilder};
+
+    /// Synchronous Parquet encoder for DBN version 4 records.
+    pub type Encoder<W> = ColumnarEncoder<ParquetFile<W>>;
+    /// Builder for the DBN version 4 Parquet encoder.
+    pub type EncoderBuilder<'a, W> = ColumnarEncoderBuilder<'a, ParquetFile<W>>;
+}
