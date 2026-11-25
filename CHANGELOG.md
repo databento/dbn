@@ -10,6 +10,9 @@
 - Added `RecordGroupHeader::intervals()` for decoding a record group's symbol intervals
   and `TsSymbolMap::apply_record_group()` for updating a symbol map with them
 
+### Enhancements
+- Added off-exchange publishers for HKEX
+
 ### Bug fixes
 - Fixed formatting `Px` with a precision of 0, which printed the raw fixed-precision
   value instead of the integer part of the price
