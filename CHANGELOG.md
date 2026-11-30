@@ -5,6 +5,11 @@
 ### Bug fixes
 - Fixed formatting `Px` with a precision of 0, which printed the raw fixed-precision
   value instead of the integer part of the price
+- Fixed Arrow and Parquet encoding of timestamps above `i64::MAX`, which wrapped to
+  negative values instead of being null
+- Fixed Python `Transcoder` dropping records with a different `rtype` than the schema
+  when transcoding single-schema DBN to Arrow or Parquet, such as `ohlcv-1m` records
+  with the deprecated `0x11` rtype
 
 ## 0.75.0 - 2026-11-23
 
