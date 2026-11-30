@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.76.0 - Upcoming
+## 0.76.0 - 2026-11-30
 
 ### Enhancements
 - Added DBN version 4 support to Arrow IPC and Parquet encoding and to the `dbn` CLI's
