@@ -1,5 +1,8 @@
 use crate::{
-    layout::{validate_for_metadata, window, FieldDef, RecordLayout, StreamLayout},
+    layout::{
+        display_fields, elem_size, validate_for_metadata, window, FieldDef, RecordLayout,
+        StreamLayout,
+    },
     v4::{
         self,
         fields::{self, ScalarType, ScalarValue},
@@ -170,9 +173,7 @@ fn resolve_fields(
     names: &[String],
     base: u16,
 ) -> Option<Vec<ResolvedField>> {
-    defs.iter()
-        .zip(names)
-        .filter(|(def, name)| !def.is_padding() && !name.is_empty())
+    display_fields(defs, names)
         .map(|(def, name)| resolve_field(layout, def, name, base))
         .collect()
 }
@@ -186,11 +187,7 @@ fn resolve_field(
     let offset = base + def.offset;
     let nested = (def.type_id == fields::STRUCT_ID)
         .then(|| &layout.struct_layouts[usize::from(def.def_index)]);
-    let elem_size = match nested {
-        Some(sd) => sd.size,
-        // Strings have no fixed width
-        None => fields::scalar_size(def.type_id).unwrap_or(def.size),
-    };
+    let elem_size = elem_size(def, nested)?;
     let resolve_elem = |offset: u16| -> Option<ResolvedValue> {
         Some(match nested {
             Some(sd) => ResolvedValue::Struct(resolve_fields(

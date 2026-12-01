@@ -48,7 +48,7 @@
 //! # Ok::<_, dbn::Error>(())
 //! ```
 
-use std::{collections::BTreeMap, marker::PhantomData};
+use std::{collections::BTreeMap, fmt, marker::PhantomData};
 
 use crate::{
     v4::{
@@ -60,6 +60,7 @@ use crate::{
 
 mod builders;
 mod compare;
+mod debug;
 mod hash;
 mod index;
 mod merge;
@@ -364,7 +365,7 @@ impl<'a> BitSetValue<'a> {
 
     /// Returns the labels of the set bits in ascending bit order. Set bits without a
     /// label are skipped.
-    pub fn labels(&self) -> impl Iterator<Item = &'a str> {
+    pub fn labels(&self) -> impl DoubleEndedIterator<Item = &'a str> {
         let raw = self.raw;
         self.label_def
             .into_iter()
@@ -497,13 +498,8 @@ pub trait DynFieldAccess: Record<Header = crate::v4::RecordHeader> {
     /// ```
     fn enum_at<'a>(&self, field: &DynField<'a>) -> Option<EnumValue<'a>> {
         let bytes = field.bytes(self.as_ref(), self.raw_rtype())?;
-        let raw = match field.def.type_id {
-            fields::ENUM_CHAR_ID | fields::ENUM_8_ID => u16::from(u8::decode(bytes, 0)?),
-            fields::ENUM_16_ID => u16::decode(bytes, 0)?,
-            _ => return None,
-        };
         Some(EnumValue {
-            raw,
+            raw: decode_enum(field.def.type_id, bytes)?,
             label_def: field.label_def,
         })
     }
@@ -512,17 +508,17 @@ pub trait DynFieldAccess: Record<Header = crate::v4::RecordHeader> {
     /// different rtype, isn't a bit set, or is beyond the record's length.
     fn bit_set_at<'a>(&self, field: &DynField<'a>) -> Option<BitSetValue<'a>> {
         let bytes = field.bytes(self.as_ref(), self.raw_rtype())?;
-        let raw = match field.def.type_id {
-            fields::BIT_SET_8_ID => u64::from(u8::decode(bytes, 0)?),
-            fields::BIT_SET_16_ID => u64::from(u16::decode(bytes, 0)?),
-            fields::BIT_SET_32_ID => u64::from(u32::decode(bytes, 0)?),
-            fields::BIT_SET_64_ID => u64::decode(bytes, 0)?,
-            _ => return None,
-        };
         Some(BitSetValue {
-            raw,
+            raw: decode_bit_set(field.def.type_id, bytes)?,
             label_def: field.label_def,
         })
+    }
+
+    /// Returns a [`Debug`](fmt::Debug) view of the record that names every field
+    /// `index` declares for its rtype, extension fields included, in memory order.
+    /// Labeled enums and bit sets print their labels.
+    fn debug_with<'a>(&'a self, index: &'a LayoutIndex) -> impl fmt::Debug + 'a {
+        fmt::from_fn(move |f| debug::fmt_record(f, index, self.raw_rtype(), self.as_ref()))
     }
 }
 
@@ -541,6 +537,46 @@ impl StructLayout {
 pub(crate) fn window(bytes: &[u8], offset: u16, size: u16) -> Option<&[u8]> {
     let start = offset as usize;
     bytes.get(start..start + size as usize)
+}
+
+/// The named, non-padding fields of a record or struct layout.
+pub(crate) fn display_fields<'a>(
+    defs: &'a [FieldDef],
+    names: &'a [String],
+) -> impl Iterator<Item = (&'a FieldDef, &'a str)> {
+    defs.iter()
+        .zip(names)
+        .filter(|(def, name)| !def.is_padding() && !name.is_empty())
+        .map(|(def, name)| (def, name.as_str()))
+}
+
+/// The width of one element of `def`, where `nested` is its struct layout if it's a
+/// `Struct`. `None` for a zero width.
+pub(crate) fn elem_size(def: &FieldDef, nested: Option<&StructLayout>) -> Option<u16> {
+    let size = match nested {
+        Some(sd) => sd.size,
+        // Strings have no fixed width
+        None => fields::scalar_size(def.type_id).unwrap_or(def.size),
+    };
+    (size != 0).then_some(size)
+}
+
+fn decode_enum(type_id: u8, bytes: &[u8]) -> Option<u16> {
+    match type_id {
+        fields::ENUM_CHAR_ID | fields::ENUM_8_ID => u8::decode(bytes, 0).map(u16::from),
+        fields::ENUM_16_ID => u16::decode(bytes, 0),
+        _ => None,
+    }
+}
+
+fn decode_bit_set(type_id: u8, bytes: &[u8]) -> Option<u64> {
+    match type_id {
+        fields::BIT_SET_8_ID => u8::decode(bytes, 0).map(u64::from),
+        fields::BIT_SET_16_ID => u16::decode(bytes, 0).map(u64::from),
+        fields::BIT_SET_32_ID => u32::decode(bytes, 0).map(u64::from),
+        fields::BIT_SET_64_ID => u64::decode(bytes, 0),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
@@ -578,7 +614,7 @@ mod tests {
         sb.build().unwrap()
     }
 
-    fn sample_mbo() -> MboMsg {
+    pub(super) fn sample_mbo() -> MboMsg {
         MboMsg {
             hd: RecordHeader::new::<MboMsg>(rtype::MBO, 1, 555, 111),
             order_id: 42,
@@ -737,7 +773,7 @@ mod tests {
         sb.build().unwrap()
     }
 
-    fn trades_with_ts_out() -> StreamLayout {
+    pub(super) fn trades_with_ts_out() -> StreamLayout {
         trades_with_ext(|r| {
             r.field(fields::TS_OUT, "ts_out");
         })
@@ -759,7 +795,7 @@ mod tests {
         Field::new(fields::SALE_CONDITION.id())
     }
 
-    fn sample_trade() -> v4::TradeMsg {
+    pub(super) fn sample_trade() -> v4::TradeMsg {
         v4::TradeMsg {
             hd: RecordHeader::new::<v4::TradeMsg>(rtype::MBP_0, 1, 555, 111),
             price: 123_000_000_000,
@@ -774,7 +810,7 @@ mod tests {
         }
     }
 
-    fn trade_with_ext<const TOTAL: usize>(ext: &[u8]) -> v4::RecordBuf<TOTAL> {
+    pub(super) fn trade_with_ext<const TOTAL: usize>(ext: &[u8]) -> v4::RecordBuf<TOTAL> {
         let mut buf = v4::RecordBuf::<TOTAL>::from(sample_trade());
         buf.raw_buf_mut()[size_of::<v4::TradeMsg>()..][..ext.len()].copy_from_slice(ext);
         // SAFETY: the buffer holds `TOTAL` bytes

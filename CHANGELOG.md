@@ -2,6 +2,10 @@
 
 ## 0.77.0 - Upcoming
 
+### Enhancements
+- Added `DynFieldAccess::debug_with()` for formatting a DBN version 4 record with every
+  field its stream layout declares, including extension fields
+
 ### Breaking changes
 - Changed `TsSymbolMap` and `PitSymbolMap` to use `u64` instrument IDs to support DBN
   version 4

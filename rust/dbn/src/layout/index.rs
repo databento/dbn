@@ -2,7 +2,8 @@ use std::collections::HashMap;
 
 use crate::{
     layout::{
-        compare, DynField, FieldDef, FieldOffset, LabelDef, RecordLayout, StreamLayout, Verdict,
+        compare, DynField, FieldDef, FieldOffset, LabelDef, RecordLayout, StreamLayout,
+        StructLayout, Verdict,
     },
     v4::fields::{self, Field, FieldType},
 };
@@ -14,6 +15,7 @@ pub struct LayoutIndex {
     fields: HashMap<(u16, u16), FieldDef>,
     verdicts: HashMap<u16, Verdict>,
     record_layouts: Vec<RecordLayout>,
+    struct_layouts: Vec<StructLayout>,
     label_defs: Vec<LabelDef>,
 }
 
@@ -39,6 +41,7 @@ impl LayoutIndex {
             fields,
             verdicts,
             record_layouts: layout.record_layouts.clone(),
+            struct_layouts: layout.struct_layouts.clone(),
             label_defs: layout.label_defs.clone(),
         }
     }
@@ -89,7 +92,7 @@ impl LayoutIndex {
     /// An untyped handle to the field named `name` within `rtype`'s records, or `None`
     /// if `rtype` has no such field.
     pub fn field_by_name(&self, rtype: u16, name: &str) -> Option<DynField<'_>> {
-        let rec = self.record_layouts.iter().find(|rec| rec.rtype == rtype)?;
+        let rec = self.record_layout(rtype)?;
         let (_, def) = rec
             .field_names
             .iter()
@@ -115,7 +118,15 @@ impl LayoutIndex {
         self.verdicts.get(&rtype).copied()
     }
 
-    fn label_def(&self, def: &FieldDef) -> Option<&LabelDef> {
+    pub(super) fn record_layout(&self, rtype: u16) -> Option<&RecordLayout> {
+        self.record_layouts.iter().find(|rec| rec.rtype == rtype)
+    }
+
+    pub(super) fn struct_layout(&self, def: &FieldDef) -> Option<&StructLayout> {
+        self.struct_layouts.get(usize::from(def.def_index))
+    }
+
+    pub(super) fn label_def(&self, def: &FieldDef) -> Option<&LabelDef> {
         if fields::uses_label_def(def.type_id) && def.has_label_def() {
             self.label_defs.get(usize::from(def.def_index))
         } else {
