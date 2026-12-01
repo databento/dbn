@@ -1344,6 +1344,61 @@ fn v4_text_matches_v3(
     );
 }
 
+fn read_columnar(path: &str) -> arrow::record_batch::RecordBatch {
+    let batches: Vec<_> = if path.ends_with(".parquet") {
+        parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder::try_new(
+            fs::File::open(path).unwrap(),
+        )
+        .unwrap()
+        .build()
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+    } else {
+        arrow::ipc::reader::FileReader::try_new(fs::File::open(path).unwrap(), None)
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    };
+    arrow::compute::concat_batches(&batches[0].schema(), &batches).unwrap()
+}
+
+#[rstest]
+fn v4_columnar_matches_v3(
+    output_dir: TempDir,
+    #[values("parquet", "arrow")] extension: &str,
+    #[values("mbo", "tbbo", "definition")] schema: &str,
+    #[values(None, Some("--map-symbols"), Some("--pretty"))] extra_flag: Option<&str>,
+) {
+    let input = format!("{TEST_DATA_PATH}/test_data.{schema}.v3.dbn.zst");
+    let v4_input = upgrade_to_v4(&input, &output_dir);
+    let [v3, v4] = [("v3", &input), ("v4", &v4_input)].map(|(version, input)| {
+        let output = format!(
+            "{}/{version}.{extension}",
+            output_dir.path().to_str().unwrap()
+        );
+        cmd()
+            .args([input.as_str(), "--output", &output])
+            .args(extra_flag)
+            .assert()
+            .success()
+            .stderr(is_empty());
+        read_columnar(&output)
+    });
+    assert!(v3.num_rows() > 0);
+    assert_eq!(v4.num_columns(), v3.num_columns());
+    for field in v3.schema().fields() {
+        let name = field.name();
+        if name == "rtype" {
+            continue;
+        }
+        let v4_column = v4.column_by_name(name).unwrap();
+        let v3_column =
+            arrow::compute::cast(v3.column_by_name(name).unwrap(), v4_column.data_type()).unwrap();
+        assert_eq!(v4_column, &v3_column, "{name}");
+    }
+}
+
 #[rstest]
 fn v4_metadata(output_dir: TempDir) {
     let v4_input = upgrade_to_v4(
@@ -1505,7 +1560,6 @@ fn upgrade_fragment_to_v4() {
 #[case::bare_upgrade(&["--json", "--upgrade"], "a value is required")]
 #[case::downgrade(&["--json", "--upgrade", "3"], "Can't downgrade DBN version 4")]
 #[case::fragment_output(&["--fragment"], "fragment output isn't supported")]
-#[case::parquet(&["--parquet", "--output", "out.parquet"], "Parquet and Arrow output don't support")]
 #[case::split_by_symbol(
     &["--csv", "--split-by", "symbol", "--output-pattern", "{symbol}.csv"],
     "by symbol isn't supported"
@@ -1541,6 +1595,7 @@ fn merge_v4_with_earlier_version_requires_upgrade(output_dir: TempDir) {
         .stderr(contains("requires `--upgrade 4`"));
 }
 
+const DAY: u64 = 86_400_000_000_000;
 const REGROUPED_ID: u64 = 9999;
 const REGROUPED_SYMBOL: &str = "NEWSYM";
 
@@ -1561,10 +1616,13 @@ fn write_v4_with_record_groups(output_dir: &TempDir) -> String {
         .unwrap();
     let decoder =
         dbn::decode::dbn::v4::Decoder::with_fsm(fs::File::open(upgraded).unwrap(), fsm).unwrap();
-    let metadata = decoder.metadata().clone();
+    let mut metadata = decoder.metadata().clone();
     let mut records = decoder.decode_records::<v4::MboMsg>().unwrap();
     assert_eq!(records.len(), 2);
     records[1].hd.instrument_id = REGROUPED_ID;
+    records[1].ts_recv += DAY;
+    let regrouped_end = records[1].ts_recv + DAY;
+    metadata.end = std::num::NonZeroU64::new(regrouped_end);
 
     let output_path = format!("{}/groups.v4.dbn", output_dir.path().to_str().unwrap());
     let mut encoder = Encoder::new(fs::File::create(&output_path).unwrap(), &metadata).unwrap();
@@ -1577,7 +1635,7 @@ fn write_v4_with_record_groups(output_dir: &TempDir) -> String {
             records[1].ts_recv,
             &[SymbolInterval {
                 start_ts: records[1].ts_recv,
-                end_ts: metadata.end.unwrap().get(),
+                end_ts: regrouped_end,
                 instrument_id: REGROUPED_ID,
                 stype_in_symbol: REGROUPED_SYMBOL.to_owned(),
                 stype_out_symbol: REGROUPED_ID.to_string(),
@@ -1593,11 +1651,6 @@ fn v4_dbn_output_passes_through_record_groups(
     output_dir: TempDir,
     #[values(&[], &["--schema", "mbo", "--zstd"], &["--limit", "1"])] extra_args: &[&str],
 ) {
-    use dbn::{
-        decode::{dbn::fsm::DbnFsm, DynReader},
-        v4,
-    };
-
     let input = write_v4_with_record_groups(&output_dir);
     let output_path = format!("{}/out.v4.dbn", output_dir.path().to_str().unwrap());
     cmd()
@@ -1607,19 +1660,7 @@ fn v4_dbn_output_passes_through_record_groups(
         .success()
         .stderr(is_empty());
 
-    let fsm = DbnFsm::builder()
-        .header::<v4::RecordHeader>()
-        .build()
-        .unwrap();
-    let mut decoder =
-        dbn::decode::dbn::v4::Decoder::with_fsm(DynReader::from_file(&output_path).unwrap(), fsm)
-            .unwrap()
-            .with_symbol_map()
-            .unwrap();
-    let mut symbols = Vec::new();
-    while let Some((_, symbol)) = decoder.decode_ref_with_symbol().unwrap() {
-        symbols.push(symbol.map(str::to_owned));
-    }
+    let symbols = v4_symbols(&output_path);
     let expected = [Some("ESH1".to_owned()), Some(REGROUPED_SYMBOL.to_owned())];
     let expected_len = if extra_args.contains(&"--limit") {
         1
@@ -1632,25 +1673,138 @@ fn v4_dbn_output_passes_through_record_groups(
     }
 }
 
+fn v4_symbols(path: &str) -> Vec<Option<String>> {
+    use dbn::{
+        decode::{dbn::fsm::DbnFsm, DynReader},
+        v4,
+    };
+
+    let fsm = DbnFsm::builder()
+        .header::<v4::RecordHeader>()
+        .build()
+        .unwrap();
+    let mut decoder =
+        dbn::decode::dbn::v4::Decoder::with_fsm(DynReader::from_file(path).unwrap(), fsm)
+            .unwrap()
+            .with_symbol_map()
+            .unwrap();
+    let mut symbols = Vec::new();
+    while let Some((_, symbol)) = decoder.decode_ref_with_symbol().unwrap() {
+        symbols.push(symbol.map(str::to_owned));
+    }
+    symbols
+}
+
 #[rstest]
-#[case::map_symbols(&["--csv", "--map-symbols"], false)]
-#[case::merged_dbn(&["--dbn"], true)]
-#[case::split_dbn(&["--split-by", "day", "--output-pattern", "{date}.dbn"], false)]
-fn v4_record_groups_unsupported(
+fn v4_map_symbols_with_record_groups(
     output_dir: TempDir,
-    #[case] args: &[&str],
-    #[case] is_merged: bool,
+    #[values("--csv", "--json")] output_flag: &str,
+    #[values(1, 2)] input_count: usize,
 ) {
     let input = write_v4_with_record_groups(&output_dir);
-    let mut cmd = cmd();
-    cmd.current_dir(output_dir.path()).arg(&input);
-    if is_merged {
-        cmd.arg(&input);
-    }
-    cmd.args(args)
+    let output = stdout_of(
+        std::iter::repeat_n(input.as_str(), input_count).chain([output_flag, "--map-symbols"]),
+    );
+    let lines: Vec<_> = output
+        .lines()
+        .filter(|line| !line.starts_with("ts_recv"))
+        .collect();
+    assert_eq!(lines.len(), 2 * input_count);
+    let (first, second) = lines.split_at(input_count);
+    assert!(first.iter().all(|line| line.contains("ESH1")), "{output}");
+    assert!(
+        second.iter().all(|line| line.contains(REGROUPED_SYMBOL)),
+        "{output}"
+    );
+}
+
+#[rstest]
+fn v4_merged_dbn_output_keeps_record_groups(output_dir: TempDir) {
+    let input = write_v4_with_record_groups(&output_dir);
+    let output_path = format!("{}/out.v4.dbn", output_dir.path().to_str().unwrap());
+    cmd()
+        .args([&input, &input, "--dbn", "--output", &output_path])
         .assert()
-        .failure()
-        .stderr(contains("Record groups aren't supported yet"));
+        .success()
+        .stderr(is_empty());
+    let esh1 = Some("ESH1".to_owned());
+    let regrouped = Some(REGROUPED_SYMBOL.to_owned());
+    assert_eq!(
+        v4_symbols(&output_path),
+        [esh1.clone(), esh1, regrouped.clone(), regrouped]
+    );
+}
+
+#[rstest]
+#[case::schema("schema", "{schema}.dbn", &["mbo"])]
+#[case::day("day", "{date}.dbn", &["2020-12-28", "2020-12-29"])]
+fn v4_split_dbn_output_keeps_record_groups(
+    output_dir: TempDir,
+    #[case] split_by: &str,
+    #[case] output_pattern: &str,
+    #[case] file_stems: &[&str],
+) {
+    let input = write_v4_with_record_groups(&output_dir);
+    cmd()
+        .current_dir(output_dir.path())
+        .args([
+            &input,
+            "--dbn",
+            "--split-by",
+            split_by,
+            "--output-pattern",
+            output_pattern,
+        ])
+        .assert()
+        .success()
+        .stderr(is_empty());
+    let symbols: Vec<_> = file_stems
+        .iter()
+        .flat_map(|stem| {
+            v4_symbols(&format!(
+                "{}/{stem}.dbn",
+                output_dir.path().to_str().unwrap()
+            ))
+        })
+        .collect();
+    assert_eq!(
+        symbols,
+        [Some("ESH1".to_owned()), Some(REGROUPED_SYMBOL.to_owned())]
+    );
+}
+
+#[rstest]
+fn v4_split_by_day_leaves_later_groups_out_of_earlier_files(output_dir: TempDir) {
+    use dbn::{decode::dbn::fsm::DbnFsm, v4};
+
+    let input = write_v4_with_record_groups(&output_dir);
+    cmd()
+        .current_dir(output_dir.path())
+        .args([
+            &input,
+            "--dbn",
+            "--split-by",
+            "day",
+            "--output-pattern",
+            "{date}.dbn",
+        ])
+        .assert()
+        .success();
+    let fsm = DbnFsm::builder()
+        .header::<v4::RecordHeader>()
+        .skip_framing_records(false)
+        .build()
+        .unwrap();
+    let mut decoder = dbn::decode::dbn::v4::Decoder::with_fsm(
+        fs::File::open(output_dir.path().join("2020-12-28.dbn")).unwrap(),
+        fsm,
+    )
+    .unwrap();
+    let mut rtypes = Vec::new();
+    while let Some(record) = decoder.decode_ref().unwrap() {
+        rtypes.push(record.header().rtype);
+    }
+    assert_eq!(rtypes, [u16::from(dbn::rtype::MBO)]);
 }
 
 #[rstest]

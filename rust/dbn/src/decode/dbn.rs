@@ -36,22 +36,7 @@ fn update_symbol_map<H: crate::record::RecordHeaderKind>(
     if framing.header().raw_rtype() != RecordGroupHeaderMsg::RTYPE {
         return Ok(());
     }
-    let group = RecordGroupHeader::parse(framing.as_ref())?;
-    symbol_map.retain_from(group.msg.start_ts);
-    let is_inverse = metadata.is_inverse()?;
-    let mut cur = crate::layout::wire::ByteReader::new(group.symbol_map);
-    for interval in fsm::decode_symbol_intervals(&mut cur, group.msg.interval_count)? {
-        symbol_map.insert_interval(&interval?, is_inverse)?;
-    }
-    let padding = cur.remaining();
-    if padding.len() >= 8 || padding.iter().any(|&b| b != 0) {
-        return Err(crate::Error::decode(format!(
-            "record group header has {} bytes after its {} symbol intervals, which isn't zero padding",
-            padding.len(),
-            group.msg.interval_count
-        )));
-    }
-    Ok(())
+    symbol_map.apply_record_group(metadata, &RecordGroupHeader::parse(framing.as_ref())?)
 }
 
 #[cfg(test)]

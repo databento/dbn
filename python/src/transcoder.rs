@@ -449,7 +449,8 @@ enum ColumnarState {
     AwaitingMetadata(BufWriter<PyFileLike>),
     Encoding {
         encoder: Box<DynEncoder<'static, BufWriter<PyFileLike>>>,
-        rtype: RType,
+        /// Set for mixed-schema input to select the records of one schema.
+        rtype_filter: Option<RType>,
     },
     Finished,
 }
@@ -545,6 +546,7 @@ impl ColumnarInner {
         if self.map_symbols {
             self.symbol_map.init_from_metadata(&metadata)?;
         }
+        let is_mixed = metadata.schema.is_none();
         if self.schema.is_some() {
             metadata.schema = self.schema;
         }
@@ -568,20 +570,24 @@ impl ColumnarInner {
             .map_err(to_py_err)?;
         self.state = ColumnarState::Encoding {
             encoder: Box::new(encoder),
-            rtype: RType::from(schema),
+            rtype_filter: is_mixed.then(|| RType::from(schema)),
         };
         Ok(())
     }
 
     fn encode_record(&mut self) -> dbn::Result<()> {
-        let ColumnarState::Encoding { encoder, rtype } = &mut self.state else {
+        let ColumnarState::Encoding {
+            encoder,
+            rtype_filter,
+        } = &mut self.state
+        else {
             return Err(dbn::Error::encode("received a record before DBN metadata"));
         };
         let rec = self.fsm.last_record().unwrap();
         if self.map_symbols {
             self.symbol_map.update_live(rec);
         }
-        if rec.rtype().is_ok_and(|r| r == *rtype) {
+        if rtype_filter.is_none_or(|f| rec.rtype().is_ok_and(|r| r == f)) {
             let symbol_map = self.map_symbols.then_some(&self.symbol_map);
             unsafe { encode_with_symbol(encoder.as_mut(), symbol_map, rec, self.fsm.ts_out()) }?;
         }
@@ -1277,6 +1283,43 @@ mod tests {
             assert!(batch.column_by_name("ts_out").is_none());
         }
         assert!(metadata["databento:metadata"].contains("\"dataset\":\"XNAS.ITCH\""));
+    }
+
+    #[rstest]
+    fn test_columnar_historical_keeps_other_rtypes(
+        _python: (),
+        #[values("arrow", "parquet")] name: &str,
+    ) {
+        let mut dbn = ohlcv_dbn(false);
+        let metadata_len = u32::from_le_bytes(dbn[4..8].try_into().unwrap()) as usize;
+        let second_rtype = 8 + metadata_len + std::mem::size_of::<OhlcvMsg>() + 1;
+        assert_eq!(dbn[second_rtype], rtype::OHLCV_1S);
+        dbn[second_rtype] = rtype::OHLCV_DEPRECATED;
+        let file = MockPyFile::new();
+        let output_buf = file.inner();
+        let mut transcoder = Python::attach(|py| {
+            Transcoder::new(
+                Py::new(py, file).unwrap().extract(py).unwrap(),
+                EncodingArg::Columnar(name.to_owned()),
+                Compression::None,
+                true,
+                true,
+                None,
+                true,
+                false,
+                None,
+                None,
+                None,
+                VersionUpgradePolicy::AsIs,
+                None,
+            )
+            .unwrap()
+        });
+        Python::attach(|py| transcoder.write(py, &dbn)).unwrap();
+        Python::attach(|py| transcoder.finish(py)).unwrap();
+        let output = output_buf.lock().unwrap().get_ref().clone();
+        let (_, batches) = read_file(name, output).unwrap();
+        assert_eq!(batches.iter().map(|b| b.num_rows()).sum::<usize>(), 2);
     }
 
     #[rstest]

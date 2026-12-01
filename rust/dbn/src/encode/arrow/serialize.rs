@@ -11,14 +11,15 @@ use arrow::array::{
     StringBuilder, TimestampNanosecondArray, UInt8Array,
 };
 use arrow::datatypes::{
-    DataType, Field, Int16Type, Int32Type, Int64Type, Int8Type, Schema, SchemaRef, TimeUnit,
-    UInt16Type, UInt32Type, UInt64Type, UInt8Type,
+    DataType, Field, Float32Type, Float64Type, Int16Type, Int32Type, Int64Type, Int8Type, Schema,
+    SchemaRef, TimeUnit, UInt16Type, UInt32Type, UInt64Type, UInt8Type,
 };
 
 use crate::enums::{SecurityUpdateAction, UserDefinedInstrument};
 use crate::pretty::px_to_f64;
 use crate::record::{c_chars_to_str, HasRType, WithTsOut};
-use crate::{FlagSet, FIXED_PRICE_SCALE, UNDEF_PRICE, UNDEF_TIMESTAMP};
+use crate::v4::types::CStr;
+use crate::{FlagSet, FIXED_PRICE_SCALE, UNDEF_PRICE};
 
 /// The field metadata key holding the scale of fixed-precision price columns.
 pub const FIXED_PRICE_SCALE_KEY: &str = "databento:fixed_price_scale";
@@ -74,7 +75,7 @@ pub trait ArrowField<V: ?Sized = Self> {
 }
 
 /// A `#[dbn(unix_nanos)]` field: a nullable UTC nanosecond timestamp with
-/// `UNDEF_TIMESTAMP` as null.
+/// `UNDEF_TIMESTAMP` and other values above `i64::MAX` as null.
 pub struct UnixNanos;
 
 /// A `#[dbn(fixed_price)]` field: nullable `Int64` with [`FIXED_PRICE_SCALE_KEY`]
@@ -173,6 +174,8 @@ impl_arrow_field_primitive! {
     i16 => Int16Type,
     i32 => Int32Type,
     i64 => Int64Type,
+    f32 => Float32Type,
+    f64 => Float64Type,
 }
 
 impl ArrowField for FlagSet {
@@ -213,8 +216,8 @@ macro_rules! impl_arrow_field_char_enum {
 impl_arrow_field_char_enum!(SecurityUpdateAction, UserDefinedInstrument);
 
 impl<const N: usize> ArrowField for [c_char; N] {
-    fn fields(name: &str, _pretty_px: bool, out: &mut Vec<Field>) {
-        out.push(Field::new(name, DataType::Utf8, false));
+    fn fields(name: &str, pretty_px: bool, out: &mut Vec<Field>) {
+        <CStr as ArrowField<&str>>::fields(name, pretty_px, out);
     }
 
     fn columns<R>(
@@ -226,6 +229,22 @@ impl<const N: usize> ArrowField for [c_char; N] {
         let values = rows
             .iter()
             .map(|r| c_chars_to_str(get(r)).unwrap_or_default());
+        out.push(Arc::new(StringArray::from_iter_values(values)));
+    }
+}
+
+impl<'a> ArrowField<&'a str> for CStr {
+    fn fields(name: &str, _pretty_px: bool, out: &mut Vec<Field>) {
+        out.push(Field::new(name, DataType::Utf8, false));
+    }
+
+    fn columns<R>(
+        rows: &[R],
+        get: impl Fn(&R) -> &&'a str + Copy,
+        _pretty_px: bool,
+        out: &mut Vec<ArrayRef>,
+    ) {
+        let values = rows.iter().map(|r| *get(r));
         out.push(Arc::new(StringArray::from_iter_values(values)));
     }
 }
@@ -245,10 +264,7 @@ impl ArrowField<u64> for UnixNanos {
         _pretty_px: bool,
         out: &mut Vec<ArrayRef>,
     ) {
-        let values = rows.iter().map(|r| {
-            let ts = *get(r);
-            (ts != UNDEF_TIMESTAMP).then_some(ts as i64)
-        });
+        let values = rows.iter().map(|r| i64::try_from(*get(r)).ok());
         let array = TimestampNanosecondArray::from_iter(values).with_timezone("UTC");
         out.push(Arc::new(array));
     }
@@ -322,6 +338,7 @@ mod tests {
         Float64Type, Int16Type, Int32Type, Int64Type, Int8Type, TimestampNanosecondType,
         UInt16Type, UInt32Type, UInt64Type, UInt8Type,
     };
+    use rstest::rstest;
 
     use super::*;
     use crate::decode::{dbn::Decoder, DecodeRecord};
@@ -331,7 +348,7 @@ mod tests {
         BboMsg, CbboMsg, Cmbp1Msg, ErrorMsg, ImbalanceMsg, InstrumentDefMsg, MboMsg, Mbp10Msg,
         Mbp1Msg, OhlcvMsg, StatMsg, StatusMsg, SymbolMappingMsg, SystemMsg, TradeMsg,
     };
-    use crate::{decode::tests::TEST_DATA_PATH, v1, v2, v3, VersionUpgradePolicy};
+    use crate::{decode::tests::TEST_DATA_PATH, v1, v2, v3, VersionUpgradePolicy, UNDEF_TIMESTAMP};
 
     fn decode<R: v3::HasRType + Clone>(file: &str) -> Vec<R> {
         let mut decoder = Decoder::from_zstd_file(format!("{TEST_DATA_PATH}/{file}")).unwrap();
@@ -540,6 +557,24 @@ mod tests {
             assert!(batch.column_by_name("ts_recv").unwrap().is_null(0));
             assert!(!batch.column_by_name("ts_event").unwrap().is_null(0));
         }
+    }
+
+    #[rstest]
+    #[case::i64_max(i64::MAX as u64, Some(i64::MAX))]
+    #[case::above_i64_max(i64::MAX as u64 + 1, None)]
+    #[case::below_undef(UNDEF_TIMESTAMP - 1, None)]
+    #[case::undef(UNDEF_TIMESTAMP, None)]
+    fn test_timestamps_above_i64_max_are_null(#[case] ts: u64, #[case] exp: Option<i64>) {
+        let record = TradeMsg {
+            ts_recv: ts,
+            ..Default::default()
+        };
+        let batch = to_record_batch(std::slice::from_ref(&record), false).unwrap();
+        let ts_recv = batch
+            .column_by_name("ts_recv")
+            .unwrap()
+            .as_primitive::<TimestampNanosecondType>();
+        assert_eq!(ts_recv.is_valid(0).then(|| ts_recv.value(0)), exp);
     }
 
     #[test]

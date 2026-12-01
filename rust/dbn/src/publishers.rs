@@ -702,8 +702,8 @@ impl Dataset {
                 Publisher::DbixCoreCgi,
                 Publisher::DbixCoreCdef,
             ],
-            Self::XhkgOmdc => &[Publisher::XhkgOmdcXhkg],
-            Self::XhkfOmdd => &[Publisher::XhkfOmddXhkf],
+            Self::XhkgOmdc => &[Publisher::XhkgOmdcXhkg, Publisher::XhkgOmdcXoff],
+            Self::XhkfOmdd => &[Publisher::XhkfOmddXhkf, Publisher::XhkfOmddXoff],
         }
     }
 }
@@ -1104,10 +1104,14 @@ pub enum Publisher {
     XhkgOmdcXhkg = 154,
     /// HKEX - Hong Kong Futures Exchange (Unreleased)
     XhkfOmddXhkf = 155,
+    /// HKEX - Hong Kong Securities Exchange - Off-Market Trades (Unreleased)
+    XhkgOmdcXoff = 156,
+    /// HKEX - Hong Kong Futures Exchange - Off-Market Trades (Unreleased)
+    XhkfOmddXoff = 157,
 }
 
 /// The number of [`Publisher`] variants.
-pub const PUBLISHER_COUNT: usize = 155;
+pub const PUBLISHER_COUNT: usize = 157;
 
 impl Publisher {
     /// Converts the publisher to its `str` representation.
@@ -1268,6 +1272,8 @@ impl Publisher {
             Self::DbixCoreCdef => "DBIX.CORE.CDEF",
             Self::XhkgOmdcXhkg => "XHKG.OMDC.XHKG",
             Self::XhkfOmddXhkf => "XHKF.OMDD.XHKF",
+            Self::XhkgOmdcXoff => "XHKG.OMDC.XOFF",
+            Self::XhkfOmddXoff => "XHKF.OMDD.XOFF",
         }
     }
 
@@ -1429,6 +1435,8 @@ impl Publisher {
             Self::DbixCoreCdef => Venue::Cdef,
             Self::XhkgOmdcXhkg => Venue::Xhkg,
             Self::XhkfOmddXhkf => Venue::Xhkf,
+            Self::XhkgOmdcXoff => Venue::Xoff,
+            Self::XhkfOmddXoff => Venue::Xoff,
         }
     }
 
@@ -1590,6 +1598,8 @@ impl Publisher {
             Self::DbixCoreCdef => Dataset::DbixCore,
             Self::XhkgOmdcXhkg => Dataset::XhkgOmdc,
             Self::XhkfOmddXhkf => Dataset::XhkfOmdd,
+            Self::XhkgOmdcXoff => Dataset::XhkgOmdc,
+            Self::XhkfOmddXoff => Dataset::XhkfOmdd,
         }
     }
 
@@ -1754,6 +1764,8 @@ impl Publisher {
             (Dataset::DbixCore, Venue::Cdef) => Ok(Self::DbixCoreCdef),
             (Dataset::XhkgOmdc, Venue::Xhkg) => Ok(Self::XhkgOmdcXhkg),
             (Dataset::XhkfOmdd, Venue::Xhkf) => Ok(Self::XhkfOmddXhkf),
+            (Dataset::XhkgOmdc, Venue::Xoff) => Ok(Self::XhkgOmdcXoff),
+            (Dataset::XhkfOmdd, Venue::Xoff) => Ok(Self::XhkfOmddXoff),
             _ => Err(Error::conversion::<Self>(format_args!(
                 "({dataset}, {venue})"
             ))),
@@ -1933,6 +1945,8 @@ impl std::str::FromStr for Publisher {
             "DBIX.CORE.CDEF" => Ok(Self::DbixCoreCdef),
             "XHKG.OMDC.XHKG" => Ok(Self::XhkgOmdcXhkg),
             "XHKF.OMDD.XHKF" => Ok(Self::XhkfOmddXhkf),
+            "XHKG.OMDC.XOFF" => Ok(Self::XhkgOmdcXoff),
+            "XHKF.OMDD.XOFF" => Ok(Self::XhkfOmddXoff),
             _ => Err(Error::conversion::<Self>(s)),
         }
     }

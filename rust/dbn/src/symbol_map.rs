@@ -12,7 +12,9 @@ use time::{macros::time, PrimitiveDateTime};
 use crate::{
     metadata,
     record::{InstrumentDefRec, SymbolMappingRec},
-    v1, Error, HasRType, Metadata, Record, RecordRef, SymbolMappingMsg,
+    v1,
+    v4::framing::RecordGroupHeader,
+    Error, HasRType, Metadata, Record, RecordRef, SymbolMappingMsg,
 };
 
 /// A timeseries symbol map. Useful for working with historical requests over multiple
@@ -219,6 +221,26 @@ impl TsSymbolMap {
     ) -> crate::Result<()> {
         let (iid, symbol) = interval_entry(interval, is_inverse)?;
         self.insert(iid, interval.start_ts, interval.end_ts, symbol)
+    }
+
+    /// Updates the map on entering a record group: removes the intervals that end at or
+    /// before the group's `start_ts`, then inserts the group's symbol intervals.
+    ///
+    /// # Errors
+    /// This function returns an error if neither `stype_in` nor `stype_out` in
+    /// `metadata` is [`SType::InstrumentId`](crate::SType::InstrumentId) or the
+    /// group's symbology is invalid.
+    pub fn apply_record_group(
+        &mut self,
+        metadata: &Metadata,
+        group: &RecordGroupHeader,
+    ) -> crate::Result<()> {
+        let is_inverse = metadata.is_inverse()?;
+        self.retain_from(group.msg.start_ts);
+        for interval in group.intervals()? {
+            self.insert_interval(&interval, is_inverse)?;
+        }
+        Ok(())
     }
 
     /// Removes the intervals that end at or before `ts`, expressed as the number of

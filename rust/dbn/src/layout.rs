@@ -55,7 +55,7 @@ use crate::{
         fields::{self, DecodeField, Field, FieldType},
         types::CStr,
     },
-    Record,
+    Record, Schema,
 };
 
 mod builders;
@@ -119,7 +119,7 @@ pub struct StreamLayout {
 pub struct RecordLayout {
     /// The sentinel record type ID [`crate::v4::rtype`].
     pub rtype: u16,
-    /// The schema (see [`Schema`](crate::Schema)).
+    /// The schema (see [`Schema`]).
     pub schema: u16,
     /// The size in bytes of the record, excluding extension fields.
     pub base_record_size: u16,
@@ -379,6 +379,14 @@ impl StreamLayout {
     /// record type.
     pub fn record_layout(&self, rtype: u16) -> Option<&RecordLayout> {
         self.record_layouts.iter().find(|r| r.rtype == rtype)
+    }
+
+    /// The layout for records of `schema`, or `None` if the stream carries no such
+    /// schema.
+    pub fn schema_record_layout(&self, schema: Schema) -> Option<&RecordLayout> {
+        self.record_layouts
+            .iter()
+            .find(|r| r.schema == schema as u16)
     }
 }
 
