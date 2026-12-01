@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.77.0 - Upcoming
+
+### Breaking changes
+- Changed `TsSymbolMap` and `PitSymbolMap` to use `u64` instrument IDs to support DBN
+  version 4
+
 ## 0.76.0 - 2026-11-30
 
 ### Enhancements
