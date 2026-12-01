@@ -9,8 +9,6 @@
   when merging or splitting DBN output
 - Added `RecordGroupHeader::intervals()` for decoding a record group's symbol intervals
   and `TsSymbolMap::apply_record_group()` for updating a symbol map with them
-
-### Enhancements
 - Added off-exchange publishers for HKEX
 
 ### Bug fixes
