@@ -84,20 +84,25 @@ impl InstrumentDefOffsets {
 /// A [`InstrumentDefMsg`] bound to the [`InstrumentDefOffsets`] of its stream.
 #[derive(Debug, Clone, Copy)]
 pub struct ResolvedInstrumentDefRef<'a> {
-    rec: &'a InstrumentDefMsg,
+    rec: RecordRef<'a>,
     offsets: &'a InstrumentDefOffsets,
 }
 
 impl<'a> ResolvedInstrumentDefRef<'a> {
     /// Binds `rec` to `offsets` for reading its fields through
     /// [`InstrumentDefRec`](crate::InstrumentDefRec).
-    pub fn resolve(rec: &'a InstrumentDefMsg, offsets: &'a InstrumentDefOffsets) -> Self {
-        Self { rec, offsets }
+    ///
+    /// # Errors
+    /// This function returns an error if `rec` references a different record type.
+    pub fn resolve(rec: RecordRef<'a>, offsets: &'a InstrumentDefOffsets) -> Result<Self> {
+        rec.try_get::<InstrumentDefMsg>()?;
+        Ok(Self { rec, offsets })
     }
 
-    /// Returns the underlying record.
+    /// Returns the record's base fields.
     pub fn record(&self) -> &'a InstrumentDefMsg {
-        self.rec
+        // SAFETY: `resolve` checked the record type with `try_get`
+        unsafe { self.rec.get_unchecked() }
     }
 }
 
@@ -139,45 +144,45 @@ impl Record for ResolvedInstrumentDefRef<'_> {
     }
 
     fn raw_index_ts(&self) -> u64 {
-        self.rec.raw_index_ts()
+        self.record().raw_index_ts()
     }
 }
 
 impl InstrumentDefRec for ResolvedInstrumentDefRef<'_> {
     fn raw_ts_recv(&self) -> u64 {
-        self.rec.ts_recv
+        self.record().ts_recv
     }
 
     fn min_price_increment(&self) -> i64 {
-        self.rec.min_price_increment
+        self.record().min_price_increment
     }
 
     fn display_factor(&self) -> i64 {
-        self.rec.display_factor
+        self.record().display_factor
     }
 
     fn raw_instrument_id(&self) -> u64 {
-        self.rec.raw_instrument_id
+        self.record().raw_instrument_id
     }
 
     fn min_lot_size_round_lot(&self) -> i32 {
-        self.rec.min_lot_size_round_lot
+        self.record().min_lot_size_round_lot
     }
 
     fn raw_security_update_action(&self) -> c_char {
-        self.rec.security_update_action
+        self.record().security_update_action
     }
 
     fn raw_instrument_class(&self) -> c_char {
-        self.rec.instrument_class
+        self.record().instrument_class
     }
 
     fn raw_match_algorithm(&self) -> c_char {
-        self.rec.match_algorithm
+        self.record().match_algorithm
     }
 
     fn channel_id(&self) -> u8 {
-        self.rec.channel_id
+        self.record().channel_id
     }
 
     fn raw_symbol(&self) -> Result<&str> {
@@ -347,20 +352,25 @@ impl ImbalanceOffsets {
 /// A [`ImbalanceMsg`] bound to the [`ImbalanceOffsets`] of its stream.
 #[derive(Debug, Clone, Copy)]
 pub struct ResolvedImbalanceRef<'a> {
-    rec: &'a ImbalanceMsg,
+    rec: RecordRef<'a>,
     offsets: &'a ImbalanceOffsets,
 }
 
 impl<'a> ResolvedImbalanceRef<'a> {
     /// Binds `rec` to `offsets` for reading its fields through
     /// [`ImbalanceRec`](crate::ImbalanceRec).
-    pub fn resolve(rec: &'a ImbalanceMsg, offsets: &'a ImbalanceOffsets) -> Self {
-        Self { rec, offsets }
+    ///
+    /// # Errors
+    /// This function returns an error if `rec` references a different record type.
+    pub fn resolve(rec: RecordRef<'a>, offsets: &'a ImbalanceOffsets) -> Result<Self> {
+        rec.try_get::<ImbalanceMsg>()?;
+        Ok(Self { rec, offsets })
     }
 
-    /// Returns the underlying record.
+    /// Returns the record's base fields.
     pub fn record(&self) -> &'a ImbalanceMsg {
-        self.rec
+        // SAFETY: `resolve` checked the record type with `try_get`
+        unsafe { self.rec.get_unchecked() }
     }
 }
 
@@ -402,41 +412,41 @@ impl Record for ResolvedImbalanceRef<'_> {
     }
 
     fn raw_index_ts(&self) -> u64 {
-        self.rec.raw_index_ts()
+        self.record().raw_index_ts()
     }
 }
 
 impl ImbalanceRec for ResolvedImbalanceRef<'_> {
     fn raw_ts_recv(&self) -> u64 {
-        self.rec.ts_recv
+        self.record().ts_recv
     }
 
     fn ref_price(&self) -> i64 {
-        self.rec.ref_price
+        self.record().ref_price
     }
 
     fn cont_book_clr_price(&self) -> i64 {
-        self.rec.cont_book_clr_price
+        self.record().cont_book_clr_price
     }
 
     fn auct_interest_clr_price(&self) -> i64 {
-        self.rec.auct_interest_clr_price
+        self.record().auct_interest_clr_price
     }
 
     fn paired_qty(&self) -> u32 {
-        self.rec.paired_qty
+        self.record().paired_qty
     }
 
     fn total_imbalance_qty(&self) -> u32 {
-        self.rec.total_imbalance_qty
+        self.record().total_imbalance_qty
     }
 
     fn auction_type(&self) -> c_char {
-        self.rec.auction_type
+        self.record().auction_type
     }
 
     fn raw_side(&self) -> c_char {
-        self.rec.side
+        self.record().side
     }
 
     fn raw_auction_time(&self) -> Option<u64> {
@@ -520,20 +530,25 @@ impl SymbolMappingOffsets {
 /// A [`SymbolMappingMsg`] bound to the [`SymbolMappingOffsets`] of its stream.
 #[derive(Debug, Clone, Copy)]
 pub struct ResolvedSymbolMappingRef<'a> {
-    rec: &'a SymbolMappingMsg,
+    rec: RecordRef<'a>,
     offsets: &'a SymbolMappingOffsets,
 }
 
 impl<'a> ResolvedSymbolMappingRef<'a> {
     /// Binds `rec` to `offsets` for reading its fields through
     /// [`SymbolMappingRec`](crate::SymbolMappingRec).
-    pub fn resolve(rec: &'a SymbolMappingMsg, offsets: &'a SymbolMappingOffsets) -> Self {
-        Self { rec, offsets }
+    ///
+    /// # Errors
+    /// This function returns an error if `rec` references a different record type.
+    pub fn resolve(rec: RecordRef<'a>, offsets: &'a SymbolMappingOffsets) -> Result<Self> {
+        rec.try_get::<SymbolMappingMsg>()?;
+        Ok(Self { rec, offsets })
     }
 
-    /// Returns the underlying record.
+    /// Returns the record's base fields.
     pub fn record(&self) -> &'a SymbolMappingMsg {
-        self.rec
+        // SAFETY: `resolve` checked the record type with `try_get`
+        unsafe { self.rec.get_unchecked() }
     }
 }
 
@@ -575,25 +590,25 @@ impl Record for ResolvedSymbolMappingRef<'_> {
     }
 
     fn raw_index_ts(&self) -> u64 {
-        self.rec.raw_index_ts()
+        self.record().raw_index_ts()
     }
 }
 
 impl SymbolMappingRec for ResolvedSymbolMappingRef<'_> {
     fn raw_start_ts(&self) -> u64 {
-        self.rec.start_ts
+        self.record().start_ts
     }
 
     fn raw_end_ts(&self) -> u64 {
-        self.rec.end_ts
+        self.record().end_ts
     }
 
     fn raw_stype_in(&self) -> u8 {
-        self.rec.stype_in
+        self.record().stype_in
     }
 
     fn raw_stype_out(&self) -> u8 {
-        self.rec.stype_out
+        self.record().stype_out
     }
 
     fn stype_in_symbol(&self) -> Result<&str> {

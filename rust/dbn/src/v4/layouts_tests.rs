@@ -585,7 +585,7 @@ fn offsets_of_undeclared_extensions_are_none() {
     let index = LayoutIndex::new(default_layout(), default_layout());
     let offsets = InstrumentDefOffsets::resolve(&index).unwrap();
     let rec = InstrumentDefMsg::default();
-    let def = ResolvedInstrumentDefRef::resolve(&rec, &offsets);
+    let def = ResolvedInstrumentDefRef::resolve(RecordRef::from(&rec), &offsets).unwrap();
 
     assert_eq!(def.strike_price(), None);
     assert_eq!(def.strike_price_f64(), None);
@@ -600,9 +600,12 @@ fn required_field_beyond_record_is_an_error() {
     let offsets = InstrumentDefOffsets::resolve(&index).unwrap();
     // The bare struct's length ends before `raw_symbol`
     let rec = InstrumentDefMsg::default();
-    assert!(ResolvedInstrumentDefRef::resolve(&rec, &offsets)
-        .raw_symbol()
-        .is_err());
+    assert!(
+        ResolvedInstrumentDefRef::resolve(RecordRef::from(&rec), &offsets)
+            .unwrap()
+            .raw_symbol()
+            .is_err()
+    );
 }
 
 #[test]

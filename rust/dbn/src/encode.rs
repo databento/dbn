@@ -591,6 +591,21 @@ impl From<Encoding> for OutputEncoding {
     }
 }
 
+fn record_bytes<R: Record>(record: &R) -> Result<&[u8]> {
+    let bytes = record.as_ref();
+    if bytes.len() == record.record_size() {
+        Ok(bytes)
+    } else {
+        Err(Error::encode(format!(
+            "`{}` holds {} bytes but its header describes a {}-byte record; encode the \
+             `RecordRef` it was borrowed from instead",
+            std::any::type_name::<R>(),
+            bytes.len(),
+            record.record_size()
+        )))
+    }
+}
+
 #[cfg(test)]
 mod test_data {
     use crate::record::{BidAskPair, RecordHeader};

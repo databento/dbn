@@ -3085,6 +3085,17 @@ mod tests {
     }
 
     #[test]
+    fn test_v4_record_length_must_be_a_multiple_of_8() {
+        let mut rec = v4::TradeMsg::default().as_ref().to_vec();
+        let length = u16::from_le_bytes([rec[0], rec[1]]) + 4;
+        rec[..2].copy_from_slice(&length.to_le_bytes());
+        rec.extend([0; 4]);
+        let mut target = v4_fsm(MAX_RECORD_LEN, true);
+        target.write_all(&rec);
+        assert!(matches!(target.process(), ProcessResult::Err(_)));
+    }
+
+    #[test]
     fn test_v4_framing_record_cut_short_needs_more_data() {
         let mut target = v4_fsm(MAX_RECORD_LEN, true);
         let framing = framing_record(UNKNOWN_FRAMING_RTYPE, 64);

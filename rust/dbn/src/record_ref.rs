@@ -342,7 +342,12 @@ where
     R: Record,
 {
     /// Constructs a new reference to a DBN record.
+    ///
+    /// # Panics
+    /// This function panics if `rec`'s header describes more bytes than `rec` holds,
+    /// e.g. a clone of a record borrowed from a buffer with extension fields.
     fn from(rec: &'a R) -> Self {
+        assert_holds_record(rec);
         Self {
             // Safety: `R` begins with an `R::Header` because it implements `Record`, so
             // its byte slice starts at that header. Casting to `mut` is required for
@@ -712,12 +717,27 @@ impl<'a, H: RecordHeaderKind> RecordRefMut<'a, H> {
 
 impl<'a, R> From<&'a mut R> for RecordRefMut<'a, R::Header>
 where
-    R: Record,
+    R: HasRType,
 {
     /// Constructs a new reference to a DBN record.
+    ///
+    /// # Panics
+    /// This function panics if `rec`'s header describes more bytes than `rec` holds,
+    /// e.g. a clone of a record borrowed from a buffer with extension fields.
+    ///
+    /// # Examples
+    /// A view of a record isn't a record.
+    /// ```compile_fail
+    /// use dbn::{MboMsg, RecordRef, RecordRefMut};
+    ///
+    /// let mbo = MboMsg::default();
+    /// let mut rec = RecordRef::from(&mbo);
+    /// RecordRefMut::from(&mut rec);
+    /// ```
     fn from(rec: &'a mut R) -> Self {
+        assert_holds_record(rec);
         Self {
-            // Safety: `R` begins with its header because it implements `Record`.
+            // Safety: `R` begins with its header because it implements `HasRType`.
             // Derived from the whole record so the pointer covers every byte
             // `get_mut` may reach, which a `header_mut` borrow would not.
             ptr: NonNull::from(rec).cast::<R::Header>(),
@@ -909,6 +929,16 @@ impl<H: RecordHeaderKind> PartialEq<RecordRef<'_, H>> for RecordRefMut<'_, H> {
     }
 }
 
+fn assert_holds_record<R: Record>(rec: &R) {
+    let held = rec.as_ref().len();
+    let record_size = rec.record_size();
+    assert!(
+        record_size <= held,
+        "`{}` holds {held} bytes but its header describes a {record_size}-byte record",
+        std::any::type_name::<R>()
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use std::ffi::c_char;
@@ -971,21 +1001,13 @@ mod tests {
     }
 
     #[test]
-    fn test_as_ref_includes_appended_ts_out() {
+    fn test_as_ref_of_a_borrowed_record_excludes_appended_ts_out() {
         let ts_out: u64 = 0x0102_0304_0506_0708;
         let with_ts_out = WithTsOut::new(SOURCE_RECORD, ts_out);
-        let buffer = with_ts_out.as_ref();
-        let rec_ref = unsafe { RecordRef::new(buffer) };
+        let rec_ref = RecordRef::from(&with_ts_out);
         let mbo = rec_ref.get::<MboMsg>().unwrap();
-        assert_eq!(mbo.as_ref().len(), mbo.record_size());
-        assert_eq!(
-            mbo.as_ref().len(),
-            mem::size_of::<MboMsg>() + mem::size_of::<u64>()
-        );
-        assert_eq!(
-            &mbo.as_ref()[mem::size_of::<MboMsg>()..],
-            &ts_out.to_le_bytes()
-        );
+        assert_eq!(mbo.as_ref().len(), mem::size_of::<MboMsg>());
+        assert_eq!(rec_ref.as_ref(), with_ts_out.as_ref());
     }
 
     #[test]

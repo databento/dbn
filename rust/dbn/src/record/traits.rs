@@ -192,11 +192,17 @@ impl RecordHeaderKind for crate::v4::RecordHeader {
         use crate::v4::framing::{self, is_framing_rtype};
 
         let rtype = u16::from_le_bytes([data[2], data[3]]);
-        if is_framing_rtype(rtype) {
-            framing::frame_len(data)
+        let length = if is_framing_rtype(rtype) {
+            framing::frame_len(data)?
         } else {
-            Ok(Self::HEADER_LEN + usize::from(u16::from_le_bytes([data[0], data[1]])))
+            Self::HEADER_LEN + usize::from(u16::from_le_bytes([data[0], data[1]]))
+        };
+        if !length.is_multiple_of(8) {
+            return Err(crate::Error::decode(format!(
+                "invalid record with length {length} which is not a multiple of 8"
+            )));
         }
+        Ok(length)
     }
 
     fn record_size(&self) -> usize {

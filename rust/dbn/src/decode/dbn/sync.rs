@@ -1140,7 +1140,12 @@ mod tests {
     fn es_call_v1() -> crate::v1::InstrumentDefMsg {
         let v3 = es_call_v3();
         crate::v1::InstrumentDefMsg {
-            hd: v3.hd,
+            hd: RecordHeader::new::<crate::v1::InstrumentDefMsg>(
+                v3.hd.rtype,
+                v3.hd.publisher_id,
+                v3.hd.instrument_id,
+                v3.hd.ts_event,
+            ),
             ts_recv: v3.ts_recv,
             min_price_increment: v3.min_price_increment,
             display_factor: v3.display_factor,
@@ -1287,10 +1292,7 @@ mod tests {
         let offsets =
             crate::v4::InstrumentDefOffsets::resolve(&decoder.metadata().layout_index().unwrap())?;
         let rec = decoder.decode_ref()?.unwrap();
-        let def = crate::v4::ResolvedInstrumentDefRef::resolve(
-            rec.try_get::<crate::v4::InstrumentDefMsg>()?,
-            &offsets,
-        );
+        let def = crate::v4::ResolvedInstrumentDefRef::resolve(rec, &offsets)?;
 
         assert_eq!(def.raw_symbol()?, "ESZ5 C6800");
         assert_eq!(def.strike_price(), Some(6_800_000_000_000));
@@ -1338,10 +1340,7 @@ mod tests {
         );
         let offsets = crate::v4::ImbalanceOffsets::resolve(&index)?;
         let rec = decoder.decode_ref()?.unwrap();
-        let imbalance = crate::v4::ResolvedImbalanceRef::resolve(
-            rec.try_get::<crate::v4::ImbalanceMsg>()?,
-            &offsets,
-        );
+        let imbalance = crate::v4::ResolvedImbalanceRef::resolve(rec, &offsets)?;
 
         assert_eq!(
             imbalance.raw_auction_time(),
@@ -1377,10 +1376,7 @@ mod tests {
         );
         let offsets = crate::v4::SymbolMappingOffsets::resolve(&index)?;
         let rec = decoder.decode_ref()?.unwrap();
-        let mapping = crate::v4::ResolvedSymbolMappingRef::resolve(
-            rec.try_get::<crate::v4::SymbolMappingMsg>()?,
-            &offsets,
-        );
+        let mapping = crate::v4::ResolvedSymbolMappingRef::resolve(rec, &offsets)?;
 
         assert_eq!(mapping.stype_in_symbol()?, "ES.FUT");
         assert_eq!(mapping.stype_out_symbol()?, "ESZ5");

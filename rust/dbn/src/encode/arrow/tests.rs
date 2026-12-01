@@ -919,6 +919,40 @@ fn test_v4_mixed_rtypes_error<F: Format>(#[case] _format: F) {
 #[rstest]
 #[case::arrow(Arrow)]
 #[cfg_attr(feature = "parquet", case::parquet(Parquet))]
+fn test_v4_typed_record_borrowed_with_extensions_errors<F: Format>(
+    #[case] _format: F,
+    #[values(false, true)] with_sym: bool,
+) {
+    let metadata = trades_with_sale_condition::<[Char; 4]>();
+    let record = trade_v4_with_sale_condition(&metadata, b"@\0T\t");
+    let rec_ref = as_ref(&record);
+    let trade = rec_ref.get::<v4::TradeMsg>().unwrap();
+    let mut buf = Vec::new();
+    let mut encoder = V4EncoderBuilder::<F::File<_>>::new(&mut buf, &metadata)
+        .with_symbol(with_sym)
+        .build()
+        .unwrap();
+
+    let res = if with_sym {
+        encoder.encode_record_with_sym(trade, Some("ESZ6"))
+    } else {
+        encoder.encode_record(trade)
+    };
+    assert!(
+        matches!(&res, Err(crate::Error::Encode(msg)) if msg.contains("RecordRef")),
+        "{res:?}"
+    );
+    if with_sym {
+        encoder.encode_ref_with_sym(rec_ref, Some("ESZ6")).unwrap();
+    } else {
+        encoder.encode_record_ref(rec_ref).unwrap();
+    }
+    encoder.close().unwrap();
+}
+
+#[rstest]
+#[case::arrow(Arrow)]
+#[cfg_attr(feature = "parquet", case::parquet(Parquet))]
 fn test_v4_requires_schema<F: Format>(#[case] _format: F) {
     let mut metadata = metadata_v4(Schema::Mbo);
     metadata.schema = None;

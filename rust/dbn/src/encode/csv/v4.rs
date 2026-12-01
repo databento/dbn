@@ -168,13 +168,15 @@ where
     /// Encodes a single record, preceded by the header row if it's the first.
     ///
     /// # Errors
-    /// This function returns an error if the stream layout doesn't describe the
-    /// record's rtype, the record is shorter than its layout, its rtype differs from
-    /// the first record's, or it fails to write to the underlying writer.
+    /// This function returns an error if `record`'s header describes a record of a
+    /// different size, the stream layout doesn't describe the record's rtype, the record
+    /// is shorter than its layout, its rtype differs from the first record's, or it fails
+    /// to write to the underlying writer.
     pub fn encode_record<R>(&mut self, record: &R) -> Result<()>
     where
         R: HasRType<Header = v4::RecordHeader>,
     {
+        crate::encode::record_bytes(record)?;
         self.encode_record_ref(RecordRef::from(record))
     }
 
@@ -196,13 +198,15 @@ where
     /// Encodes a single record along with the record's text symbol.
     ///
     /// # Errors
-    /// This function returns an error if the stream layout doesn't describe the
-    /// record's rtype, the record is shorter than its layout, its rtype differs from
-    /// the first record's, or it fails to write to the underlying writer.
+    /// This function returns an error if `record`'s header describes a record of a
+    /// different size, the stream layout doesn't describe the record's rtype, the record
+    /// is shorter than its layout, its rtype differs from the first record's, or it fails
+    /// to write to the underlying writer.
     pub fn encode_record_with_sym<R>(&mut self, record: &R, symbol: Option<&str>) -> Result<()>
     where
         R: HasRType<Header = v4::RecordHeader>,
     {
+        crate::encode::record_bytes(record)?;
         self.encode_ref_with_sym(RecordRef::from(record), symbol)
     }
 
@@ -525,6 +529,33 @@ mod tests {
             matches!(&res, Err(Error::Encode(msg)) if msg.contains("with_symbol(true)")),
             "{res:?}"
         );
+    }
+
+    #[rstest]
+    fn typed_record_borrowed_with_extensions_errors(#[values(false, true)] with_sym: bool) {
+        let metadata = trades_with_sale_condition::<[Char; 4]>();
+        let buf = trade_v4_with_sale_condition(&metadata, b"@\0T\t");
+        let rec_ref = as_ref(&buf);
+        let trade = rec_ref.get::<v4::TradeMsg>().unwrap();
+        let mut encoder = Encoder::builder(Vec::new(), &metadata)
+            .with_symbol(with_sym)
+            .build()
+            .unwrap();
+
+        let res = if with_sym {
+            encoder.encode_record_with_sym(trade, Some("ESZ6"))
+        } else {
+            encoder.encode_record(trade)
+        };
+        assert!(
+            matches!(&res, Err(Error::Encode(msg)) if msg.contains("RecordRef")),
+            "{res:?}"
+        );
+        if with_sym {
+            encoder.encode_ref_with_sym(rec_ref, Some("ESZ6")).unwrap();
+        } else {
+            encoder.encode_record_ref(rec_ref).unwrap();
+        }
     }
 
     #[test]

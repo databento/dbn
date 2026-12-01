@@ -9,6 +9,25 @@
 ### Breaking changes
 - Changed `TsSymbolMap` and `PitSymbolMap` to use `u64` instrument IDs to support DBN
   version 4
+- Changed `resolve()` of `ResolvedInstrumentDefRef`, `ResolvedImbalanceRef`, and
+  `ResolvedSymbolMappingRef` to take a `v4::RecordRef` and return an error if it
+  references a different record type
+- Changed `encode_record()` and `encode_records()` of the DBN encoders to return an
+  error for a record whose header describes more bytes than the record holds, such as a
+  copy of a record borrowed from a buffer with an appended `ts_out`
+- Changed `RecordRef::from()` and `RecordRefMut::from()` to panic for a record whose
+  header describes more bytes than the record holds
+- Changed `RecordRefMut::from()` to only accept types implementing `HasRType`
+- Changed DBN version 4 decoding to return an error for a record whose length isn't a
+  multiple of 8 bytes, and stream layout validation to reject a record layout whose size
+  with extension fields isn't a multiple of 8 bytes
+
+### Bug fixes
+- Fixed `AsRef<[u8]>` for record structs reading past the struct when its header
+  describes a longer record. It now returns only the struct's bytes
+- Fixed `RecordRefMut::from()` pointing at the wrapper instead of the record when
+  passed a `RecordRef`, `RecordRefMut`, `RecordEnum`, or other type that doesn't begin
+  with a record header
 
 ## 0.76.0 - 2026-11-30
 
