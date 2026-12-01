@@ -16,7 +16,7 @@ pub struct StrRef {
 }
 
 impl StrRef {
-    fn from_str(s: &str) -> Self {
+    pub(crate) fn from_str(s: &str) -> Self {
         Self {
             data: s.as_ptr() as *const c_char,
             len: s.len(),

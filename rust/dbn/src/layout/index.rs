@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, marker::PhantomData};
 
 use crate::{
     layout::{
@@ -77,16 +77,14 @@ impl LayoutIndex {
     /// assert!(mbo.field_at(price).is_none());
     /// ```
     pub fn offset_of<T: FieldType>(&self, rtype: u16, field: Field<T>) -> Option<FieldOffset<T>> {
-        let def = *self.fields.get(&(rtype, field.id()))?;
-        if let Some(labels) = T::LABELS {
-            if self
-                .label_def(&def)
-                .is_some_and(|ld| ld.name != labels.name)
-            {
-                return None;
-            }
-        }
-        FieldOffset::from_def(rtype, def)
+        let dyn_field = self.field_by_id(rtype, field.id())?;
+        dyn_field
+            .has_type(T::TYPE_ID, T::ARRAY_WIRE_SIZE, T::LABELS.map(|l| l.name))
+            .then(|| FieldOffset {
+                rtype,
+                def: *dyn_field.def(),
+                _marker: PhantomData,
+            })
     }
 
     /// An untyped handle to the field named `name` within `rtype`'s records, or `None`

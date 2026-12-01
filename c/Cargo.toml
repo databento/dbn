@@ -25,3 +25,4 @@ cbindgen = { version = "0.29.4", default-features = false }
 
 [dev-dependencies]
 rstest.workspace = true
+zstd.workspace = true

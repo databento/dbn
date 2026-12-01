@@ -4,11 +4,15 @@ C FFI bindings for the DBN crate, using [cbindgen](https://github.com/eqrion/cbi
 
 It supports:
 - decoding DBN data with a push-based decoder for streaming or buffered input
-- encoding DBN metadata
+- decoding DBN versions 1 to 4 into version 4 records with `DbnV4Decoder`
+- reading a version 4 stream layout and its symbology
+- encoding DBN metadata and version 4 record group headers
 - CSV and JSON serialization of records
 
 Records need no encoder: a DBN record is its wire representation, so writing one is
-`fwrite(&record, record.length * 4, 1, file)`.
+`fwrite(&record, record.length * 4, 1, file)` for versions 1 to 3.
+A version 4 record is `24 + length` bytes, plus `trailer_length` for a framing record
+(an `rtype` from `0xF0` to `0xFF`).
 
 Compression is left to the caller.
 

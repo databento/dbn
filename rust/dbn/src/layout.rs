@@ -269,12 +269,13 @@ pub struct LabelDef {
 /// # Ok::<_, dbn::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[repr(u8)]
 pub enum Verdict {
     /// A compiled struct describes every base field, so records can be cast to it.
     /// Fields the compiled struct doesn't name require dynamic access.
-    Compiled,
+    Compiled = 0,
     /// No compiled struct matches, so every field needs dynamic access.
-    Dynamic,
+    Dynamic = 1,
 }
 
 /// Similar to a pointer-to-member in C++. Contains the offset to a field in a specific
@@ -314,6 +315,21 @@ impl<'a> DynField<'a> {
     /// set.
     pub fn label_def(&self) -> Option<&'a LabelDef> {
         self.label_def
+    }
+
+    /// Returns `true` if the field has the type described by `type_id`, its size in
+    /// bytes if it's an array or `None` otherwise, and for an enum or bit set, the name
+    /// of its labels.
+    pub fn has_type(
+        &self,
+        type_id: u8,
+        array_wire_size: Option<u16>,
+        label_name: Option<&str>,
+    ) -> bool {
+        self.def.type_id == type_id
+            && self.def.is_array() == array_wire_size.is_some()
+            && array_wire_size.is_none_or(|size| size == self.def.size)
+            && label_name.is_none_or(|name| self.label_def.is_none_or(|ld| ld.name == name))
     }
 
     fn bytes<'r>(&self, record: &'r [u8], rtype: u16) -> Option<&'r [u8]> {
@@ -388,19 +404,6 @@ impl StreamLayout {
         self.record_layouts
             .iter()
             .find(|r| r.schema == schema as u16)
-    }
-}
-
-impl<T: FieldType> FieldOffset<T> {
-    pub(crate) fn from_def(rtype: u16, def: FieldDef) -> Option<Self> {
-        (def.type_id == T::TYPE_ID
-            && def.is_array() == T::ARRAY_WIRE_SIZE.is_some()
-            && T::ARRAY_WIRE_SIZE.is_none_or(|size| size == def.size))
-        .then_some(Self {
-            rtype,
-            def,
-            _marker: PhantomData,
-        })
     }
 }
 

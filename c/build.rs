@@ -3,24 +3,25 @@
 
 extern crate cbindgen;
 
-use std::{env, ffi::OsStr, fs, path::PathBuf};
+use std::{
+    env,
+    ffi::OsStr,
+    fs,
+    path::{Path, PathBuf},
+};
 
 fn find_target_dir() -> PathBuf {
-    if let Some(target_dir) = env::var_os("CARGO_TARGET_DIR") {
-        return PathBuf::from(target_dir);
+    let out_dir = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    let mut dir = out_dir
+        .ancestors()
+        .find(|dir| dir.file_name() == Some(OsStr::new("build")))
+        .and_then(Path::parent)
+        .and_then(Path::parent)
+        .expect("Unable to determine target dir");
+    if dir.file_name() == env::var_os("TARGET").as_deref() {
+        dir = dir.parent().expect("Unable to determine target dir");
     }
-    let mut dir = PathBuf::from(env::var_os("OUT_DIR").unwrap());
-    loop {
-        if dir.file_name() == Some(OsStr::new("target"))
-            // Want to find the top directory containing a CACHEDIR.TAG file
-            || (dir.join("CACHEDIR.TAG").exists()
-                && !dir
-                    .parent().is_none_or(|p| p.join("CACHEDIR.TAG").exists()))
-        {
-            return dir;
-        }
-        assert!(dir.pop(), "Unable to determine target dir");
-    }
+    dir.to_path_buf()
 }
 
 fn header_dir() -> PathBuf {

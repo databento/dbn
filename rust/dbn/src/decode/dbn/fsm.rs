@@ -209,6 +209,10 @@ impl DbnFsm {
     pub fn builder() -> DbnFsmBuilder {
         DbnFsmBuilder::default()
     }
+}
+
+impl<H: DecodeHeader> DbnFsm<H> {
+    const U32_SIZE: usize = size_of::<u32>();
 
     /// Reads available records into `rec_ptrs` as record header pointers until the
     /// internal buffer is exhausted or the slice is filled. Returns the number of records
@@ -223,14 +227,10 @@ impl DbnFsm {
     /// error is returned by the following call.
     pub fn process_many_raw(
         &mut self,
-        rec_ptrs: &mut [MaybeUninit<*const v3::RecordHeader>],
+        rec_ptrs: &mut [MaybeUninit<*const H>],
     ) -> ProcessResult<usize> {
         self.process_multiple(rec_ptrs)
     }
-}
-
-impl<H: DecodeHeader> DbnFsm<H> {
-    const U32_SIZE: usize = size_of::<u32>();
 
     /// Returns the input DBN version.
     pub fn input_dbn_version(&self) -> Option<u8> {
@@ -1641,14 +1641,14 @@ impl<'a, H: RecordHeaderKind> RecRefBuf<'a, H> for &'a mut [Option<RecordRef<'a,
     }
 }
 
-impl<'a> RecRefBuf<'a, v3::RecordHeader> for &mut [MaybeUninit<*const v3::RecordHeader>] {
+impl<'a, H: RecordHeaderKind> RecRefBuf<'a, H> for &mut [MaybeUninit<*const H>] {
     type Return = usize;
 
     fn has_capacity(&self, record_count: usize) -> bool {
         record_count < self.len()
     }
 
-    fn push(&mut self, record_count: usize, rec_ref: RecordRef<'a>) {
+    fn push(&mut self, record_count: usize, rec_ref: RecordRef<'a, H>) {
         self[record_count] = MaybeUninit::new(rec_ref.header());
     }
 
@@ -2209,6 +2209,64 @@ mod tests {
                                 header.length as usize * v3::RecordHeader::LENGTH_MULTIPLIER,
                                 expected_size
                             );
+                        }
+                        rec_count += count;
+                    }
+                    ProcessResult::Metadata(_) => panic!("metadata was skipped"),
+                    ProcessResult::Err(error) => panic!("unexpected error {error}"),
+                }
+            }
+        }
+        assert_eq!(rec_count, REC_COUNT);
+    }
+
+    #[rstest]
+    fn test_process_many_raw_v4(
+        #[values(1, 2, 3, v4::DBN_VERSION)] input_version: u8,
+        #[values(7, 16_384)] chunk_size: usize,
+        #[values(1, 32, 512)] batch_size: usize,
+    ) {
+        const REC_COUNT: usize = 1_000;
+        let mut data = Vec::new();
+        let expected_size = if input_version == v4::DBN_VERSION {
+            for i in 0..REC_COUNT {
+                data.extend_from_slice(v4_trade(i as u64).as_ref());
+            }
+            size_of::<v4::TradeMsg>()
+        } else {
+            let mut encoder = DbnRecordEncoder::new(&mut data);
+            for _ in 0..REC_COUNT {
+                encoder.encode_record(&TradeMsg::default()).unwrap();
+            }
+            // Fields version 4 dropped become extension fields
+            crate::layout::upgrade_layout(false, None)
+                .record_layout(v4::rtype::MBP_0)
+                .unwrap()
+                .record_size() as usize
+        };
+        let mut target = DbnFsm::builder()
+            .header::<v4::RecordHeader>()
+            .skip_metadata(true)
+            .input_dbn_version(Some(input_version))
+            .unwrap()
+            .build()
+            .unwrap();
+        let mut rec_ptrs = vec![MaybeUninit::uninit(); batch_size];
+        let mut rec_count = 0;
+        for slice in data.chunks(chunk_size) {
+            target.write_all(slice);
+            loop {
+                match target.process_many_raw(&mut rec_ptrs) {
+                    ProcessResult::ReadMore(_) => break,
+                    ProcessResult::Record(count) => {
+                        assert!(count > 0);
+                        assert!(count <= batch_size);
+                        for rec_ptr in &rec_ptrs[..count] {
+                            // SAFETY: `count` pointers were populated by the call above and
+                            // the buffers haven't been mutated since
+                            let header = unsafe { &*rec_ptr.assume_init() };
+                            assert_eq!(header.rtype, v4::rtype::MBP_0);
+                            assert_eq!(header.record_size(), expected_size);
                         }
                         rec_count += count;
                     }

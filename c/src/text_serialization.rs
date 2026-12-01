@@ -231,11 +231,11 @@ pub unsafe extern "C" fn f_serialize_record(
 /// # Safety
 /// Checks that `res` is not null before dereferencing it.
 #[no_mangle]
-pub unsafe extern "C" fn schema_from_rtype(rtype: u8, res: *mut Schema) -> bool {
+pub unsafe extern "C" fn schema_from_rtype(rtype: u16, res: *mut Schema) -> bool {
     if res.is_null() {
         return false;
     }
-    if let Some(schema) = RType::try_into_schema(rtype as u16) {
+    if let Some(schema) = RType::try_into_schema(rtype) {
         *res = schema;
         true
     } else {

@@ -82,7 +82,7 @@ pub struct ProcessManyOutcome {
 }
 
 impl ProcessManyOutcome {
-    fn new(status: ProcessStatus) -> Self {
+    pub(crate) fn new(status: ProcessStatus) -> Self {
         Self { status, count: 0 }
     }
 }

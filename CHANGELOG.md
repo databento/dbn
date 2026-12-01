@@ -5,6 +5,20 @@
 ### Enhancements
 - Added `DynFieldAccess::debug_with()` for formatting a DBN version 4 record with every
   field its stream layout declares, including extension fields
+- Added DBN version 4 support to the C API
+  - Added `DbnV4Decoder` for decoding DBN versions 1 to 4 into version 4 records,
+    optionally passing through framing records such as record group headers
+  - Added `DbnRecordGroup_parse()` and `DbnMetadata_interval()` for reading version 4
+    symbology
+  - Added `DbnMetadata_layout()` for reading a stream layout's record types with their
+    `Verdict`, its fields, and its wire format, and
+    `DbnStreamLayoutInfo_offset_of()` for resolving a field's offset if the stream
+    declares it with the expected type
+  - Added `DbnV4Metadata_from_ref()` and `DbnRecordGroup_encode()` for encoding version
+    4 metadata and record group headers
+- Changed `DbnFsm::process_many_raw()` to work with version 4's header
+- Added `DynField::has_type()` for checking a field's type when it's only known at
+  runtime
 
 ### Breaking changes
 - Changed `TsSymbolMap` and `PitSymbolMap` to use `u64` instrument IDs to support DBN
@@ -21,6 +35,8 @@
 - Changed DBN version 4 decoding to return an error for a record whose length isn't a
   multiple of 8 bytes, and stream layout validation to reject a record layout whose size
   with extension fields isn't a multiple of 8 bytes
+- Changed `schema_from_rtype()` in the C API to take a 16-bit `rtype` to support DBN
+  version 4
 
 ### Bug fixes
 - Fixed `AsRef<[u8]>` for record structs reading past the struct when its header

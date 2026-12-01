@@ -1,6 +1,6 @@
 //! Encoding a DBN `Metadata` handle over the C FFI.
 
-use std::{ffi::c_char, io, num::NonZeroU64, slice};
+use std::{ffi::c_char, io, num::NonZeroU64, ops::RangeInclusive, slice};
 
 use dbn::{
     encode::dbn::MetadataEncoder,
@@ -70,7 +70,8 @@ pub enum EncodeError {
     InvalidSchema,
     /// `stype_in` or `stype_out` was not a valid `SType`.
     InvalidSType,
-    /// `version` was 0 or newer than the supported DBN version.
+    /// `version` was 0 or newer than the supported DBN version, or wasn't 4 for
+    /// `DbnV4Metadata_from_ref`.
     InvalidVersion,
     /// A mapping interval date was not a valid `YYYYMMDD` value.
     InvalidDate,
@@ -78,6 +79,8 @@ pub enum EncodeError {
     BufferTooSmall,
     /// Encoding failed for another reason.
     Encode,
+    /// A stream layout was null, empty, or invalid.
+    InvalidLayout,
 }
 
 /// The name of `error` as a static null-terminated string, e.g. `"InvalidDataset"`,
@@ -94,6 +97,7 @@ pub extern "C" fn DbnEncodeError_str(error: EncodeError) -> *const c_char {
         EncodeError::InvalidDate => c"InvalidDate",
         EncodeError::BufferTooSmall => c"BufferTooSmall",
         EncodeError::Encode => c"Encode",
+        EncodeError::InvalidLayout => c"InvalidLayout",
     }
     .as_ptr()
 }
@@ -105,7 +109,7 @@ pub(crate) unsafe fn write_error(error: *mut EncodeError, err: EncodeError) -> i
     -1
 }
 
-unsafe fn str_ref_to_owned(s: StrRef) -> Result<String, EncodeError> {
+pub(crate) unsafe fn str_ref_to_owned(s: StrRef) -> Result<String, EncodeError> {
     if s.len == 0 {
         return Ok(String::new());
     }
@@ -117,7 +121,7 @@ unsafe fn str_ref_to_owned(s: StrRef) -> Result<String, EncodeError> {
         .map_err(|_| EncodeError::InvalidUtf8)
 }
 
-unsafe fn as_slice<'a, T>(ptr: *const T, len: usize) -> Result<&'a [T], EncodeError> {
+pub(crate) unsafe fn as_slice<'a, T>(ptr: *const T, len: usize) -> Result<&'a [T], EncodeError> {
     if len == 0 {
         Ok(&[])
     } else if ptr.is_null() {
@@ -160,10 +164,17 @@ unsafe fn mappings_to_owned(
 }
 
 pub(crate) unsafe fn build_metadata(metadata: *const MetadataRef) -> Result<Metadata, EncodeError> {
+    build_metadata_of_versions(metadata, 1..=dbn::DBN_VERSION)
+}
+
+pub(crate) unsafe fn build_metadata_of_versions(
+    metadata: *const MetadataRef,
+    versions: RangeInclusive<u8>,
+) -> Result<Metadata, EncodeError> {
     let Some(metadata) = metadata.as_ref() else {
         return Err(EncodeError::NullMetadata);
     };
-    if metadata.version == 0 || metadata.version > dbn::DBN_VERSION {
+    if !versions.contains(&metadata.version) {
         return Err(EncodeError::InvalidVersion);
     }
     let dataset = str_ref_to_owned(metadata.dataset).map_err(|_| EncodeError::InvalidDataset)?;
