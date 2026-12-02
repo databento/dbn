@@ -8,8 +8,9 @@ use std::{collections::HashMap, ffi::c_char, sync::Arc};
 
 use arrow::array::{
     ArrayRef, ArrowPrimitiveType, Float64Array, Int64Array, PrimitiveArray, StringArray,
-    StringBuilder, TimestampNanosecondArray, UInt8Array,
+    TimestampNanosecondArray, UInt8Array,
 };
+use arrow::buffer::OffsetBuffer;
 use arrow::datatypes::{
     DataType, Field, Float32Type, Float64Type, Int16Type, Int32Type, Int64Type, Int8Type, Schema,
     SchemaRef, TimeUnit, UInt16Type, UInt32Type, UInt64Type, UInt8Type,
@@ -319,16 +320,14 @@ impl ArrowField<c_char> for CChar {
 }
 
 fn c_char_column<R>(rows: &[R], get: impl Fn(&R) -> u8) -> ArrayRef {
-    let mut builder = StringBuilder::with_capacity(rows.len(), rows.len());
-    for row in rows {
-        let byte = [get(row)];
-        if byte[0] == 0 || !byte[0].is_ascii() {
-            builder.append_value("");
-        } else {
-            builder.append_value(std::str::from_utf8(&byte).unwrap_or(""));
-        }
-    }
-    Arc::new(builder.finish())
+    // Read each row once since a batch of wide rows doesn't fit in cache, then build
+    // the offsets and values from the dense bytes
+    let mut values: Vec<u8> = rows.iter().map(get).collect();
+    let is_char = |byte: &u8| *byte != 0 && byte.is_ascii();
+    let lengths = values.iter().map(|byte| usize::from(is_char(byte)));
+    let offsets = OffsetBuffer::from_lengths(lengths);
+    values.retain(is_char);
+    Arc::new(StringArray::new(offsets, values.into(), None))
 }
 
 #[cfg(all(test, feature = "zstd"))]
@@ -590,6 +589,21 @@ mod tests {
             .is_nullable());
         assert!(!currency.is_null(0));
         assert_eq!(currency.as_string::<i32>().value(0), "");
+    }
+
+    #[test]
+    fn test_nul_and_non_ascii_chars_are_empty() {
+        let record = decode::<MboMsg>("test_data.mbo.v3.dbn.zst").remove(0);
+        let mut records = vec![record; 6];
+        for (record, byte) in records.iter_mut().zip([0x80, b'A', 0, 0x01, 0x7F, 0xFF]) {
+            record.action = byte as c_char;
+        }
+        let batch = to_record_batch(&records, false).unwrap();
+        let action = batch.column_by_name("action").unwrap().as_string::<i32>();
+        assert_eq!(
+            action.iter().flatten().collect::<Vec<_>>(),
+            ["", "A", "", "\x01", "\x7F", ""]
+        );
     }
 
     #[test]

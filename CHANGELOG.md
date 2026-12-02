@@ -5,6 +5,8 @@
 ### Enhancements
 - Added `DynFieldAccess::debug_with()` for formatting a DBN version 4 record with every
   field its stream layout declares, including extension fields
+- Improved performance of Arrow and Parquet encoding of character fields, such as
+  `action` and `side` (credit: @WelokkDev)
 
 ### Breaking changes
 - Changed `TsSymbolMap` and `PitSymbolMap` to use `u64` instrument IDs to support DBN
