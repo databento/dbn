@@ -8,8 +8,8 @@ use anyhow::{anyhow, Context};
 use clap::Parser;
 use dbn::{
     decode::{
-        dbn::starts_with_prefix, DbnMetadata, DbnRecordDecoder, DecodeRecordRef, DynDecoder,
-        DynReader, MergeDecoder, MergeRecordDecoder,
+        dbn::dbn_version_of, DbnMetadata, DbnRecordDecoder, DecodeRecordRef, DynDecoder, DynReader,
+        MergeDecoder, MergeRecordDecoder,
     },
     Compression, RecordHeaderKind, VersionUpgradePolicy,
 };
@@ -33,7 +33,7 @@ fn peek_input<R: BufRead>(
 ) -> anyhow::Result<(BufReader<DynReader<'static, R>>, Option<u8>)> {
     let mut reader = BufReader::new(DynReader::inferred_with_buffer(reader)?);
     let prefix = reader.fill_buf()?;
-    let version = starts_with_prefix(prefix).then(|| prefix[3]);
+    let version = dbn_version_of(prefix);
     Ok((reader, version))
 }
 

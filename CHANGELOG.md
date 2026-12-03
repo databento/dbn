@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.78.0 - Upcoming
+
+### Enhancements
+- Added DBN version 4 decoding to Python
+  - `DBNDecoder` decodes version 4, returning `RecordV4` records and
+    `RecordGroupHeader`s in stream order
+  - Every field in the version 4 field registry can be read as a `RecordV4` attribute,
+    or `None` if the record's stream doesn't declare it
+  - Added `databento_dbn.v4` with a `RecordV4` subclass for each record type, such as
+    `v4.TradeMsg`, for `isinstance` checks. Records of other rtypes are `RecordV4`
+
+### Bug fixes
+- Fixed Python `pretty_` timestamp attributes raising a `ValueError` when pandas isn't
+  installed
+
 ## 0.77.0 - 2026-12-08
 
 ### Enhancements

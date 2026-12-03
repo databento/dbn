@@ -11,7 +11,7 @@ use dbn::{
             PySymbolMappingMsg, PySystemMsg, PyTradeMsg, PyV1ErrorMsg, PyV1InstrumentDefMsg,
             PyV1StatMsg, PyV1SymbolMappingMsg, PyV1SystemMsg, PyV2InstrumentDefMsg,
         },
-        DBNError, EnumIterator,
+        v4, DBNError, EnumIterator,
     },
     Action, BidAskPair, Compression, ConsolidatedBidAskPair, Encoding, ErrorCode, InstrumentClass,
     MatchAlgorithm, Metadata, RType, SType, Schema, SecurityUpdateAction, Side, StatType,
@@ -25,6 +25,7 @@ mod encode;
 mod enums;
 mod free_threading;
 mod transcoder;
+mod versioned_fsm;
 
 /// A Python module wrapping dbn functions
 #[pymodule(gil_used = false)] // The name of the function must match `lib.name` in `Cargo.toml`
@@ -69,6 +70,7 @@ fn databento_dbn(_py: Python<'_>, m: &Bound<PyModule>) -> PyResult<()> {
     checked_add_class::<PyBboMsg>(m)?;
     checked_add_class::<PyCbboMsg>(m)?;
     checked_add_class::<PyCmbp1Msg>(m)?;
+    v4::add_classes(m)?;
     // PyClass enums
     checked_add_class::<Action>(m)?;
     checked_add_class::<Compression>(m)?;
@@ -386,6 +388,30 @@ assert msg.pretty_ts_out is not None
                 r#"from _lib import *
 msg = MBOMsg(publisher_id=1, instrument_id=2, ts_event=3, order_id=4, price=5, size=6, action=Action.ADD, side=Side.BID, ts_recv=7, ts_out=42)
 assert msg.ts_out == 42
+"#,
+            );
+        });
+    }
+
+    #[rstest]
+    fn test_pretty_ts_without_pandas(_python: ()) {
+        Python::attach(|py| {
+            run_py(
+                py,
+                r#"import datetime as dt
+import sys
+from _lib import *
+pandas = sys.modules.get("pandas")
+# Makes `import pandas` fail
+sys.modules["pandas"] = None
+try:
+    msg = MBOMsg(publisher_id=1, instrument_id=2, ts_event=3, order_id=4, price=5, size=6, action=Action.ADD, side=Side.BID, ts_recv=1_609_160_400_099_150_057)
+    assert msg.pretty_ts_recv == dt.datetime(2020, 12, 28, 13, 0, 0, 99_150, tzinfo=dt.timezone.utc), msg.pretty_ts_recv
+finally:
+    if pandas is None:
+        del sys.modules["pandas"]
+    else:
+        sys.modules["pandas"] = pandas
 "#,
             );
         });
