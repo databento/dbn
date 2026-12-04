@@ -655,14 +655,16 @@ impl<H: DecodeHeader> DbnFsm<H> {
             // An upgraded record lives in `compat_buffer`, which a `buffer` offset
             // can't name, so fall back to decoding it one at a time
             return self.process().map(|()| {
-                self.batch = RecordBatch::new(1);
+                self.batch = RecordBatch::new([0; BATCH_LEN], 1);
                 1
             });
         }
-        self.process_multiple(BatchRecRefBuf).map(|count| {
-            self.batch = RecordBatch::new(count);
-            count
-        })
+        self.process_multiple(BatchRecRefBuf::default())
+            .map(|batch| {
+                let count = batch.len;
+                self.batch = batch;
+                count
+            })
     }
 
     /// Returns `true` if [`next_buffered_record()`](Self::next_buffered_record) will
@@ -679,10 +681,7 @@ impl<H: DecodeHeader> DbnFsm<H> {
     /// [`process_batch()`](Self::process_batch), or `None` once the batch is drained.
     #[inline]
     pub fn next_buffered_record(&mut self) -> Option<RecordRef<'_, H>> {
-        if !self
-            .batch
-            .advance::<H>(self.input_dbn_version, self.buffer.data())
-        {
+        if !self.batch.advance() {
             return None;
         }
         self.last_record()
@@ -731,7 +730,7 @@ impl<H: DecodeHeader> DbnFsm<H> {
             if !self.needs_upgrade {
                 // SAFETY: previously validated as record
                 let rec = unsafe { RecordRef::new(remaining_data) };
-                rec_ref_buf.push(record_count, rec);
+                rec_ref_buf.push(record_count, read_bytes, rec);
                 record_count += 1;
                 read_bytes += length;
                 continue;
@@ -759,7 +758,7 @@ impl<H: DecodeHeader> DbnFsm<H> {
                 expand_compat = true;
                 break;
             };
-            rec_ref_buf.push(record_count, rec);
+            rec_ref_buf.push(record_count, read_bytes, rec);
             record_count += 1;
             read_bytes += length;
             // Update compat buffer with split borrow
@@ -1348,10 +1347,7 @@ impl DbnFsm {
 impl DbnFsm<v4::RecordHeader> {
     #[inline]
     pub(crate) fn next_buffered_resolved(&mut self) -> Option<Result<v4::ResolvedRef<'_>>> {
-        if !self
-            .batch
-            .advance::<v4::RecordHeader>(self.input_dbn_version, self.buffer.data())
-        {
+        if !self.batch.advance() {
             return None;
         }
         self.last_resolved()
@@ -1597,18 +1593,21 @@ impl<H: DecodeHeader> DbnFsmBuilder<H> {
 struct RecordBatch {
     /// Offset of the record last returned by [`Self::advance()`].
     current: usize,
-    /// Offset one past that record.
-    drained: usize,
-    /// Records decoded but not yet returned.
-    remaining: usize,
+    /// Offset of each record in the batch.
+    offsets: [usize; BATCH_LEN],
+    /// Number of records in the batch.
+    len: usize,
+    /// Index of the next record to return.
+    next: usize,
 }
 
 impl RecordBatch {
-    fn new(remaining: usize) -> Self {
+    fn new(offsets: [usize; BATCH_LEN], len: usize) -> Self {
         Self {
             current: 0,
-            drained: 0,
-            remaining,
+            offsets,
+            len,
+            next: 0,
         }
     }
 
@@ -1617,31 +1616,23 @@ impl RecordBatch {
     }
 
     fn has_next(&self) -> bool {
-        self.remaining > 0
+        self.next < self.len
     }
 
-    /// Advances to the next record in `data`. Returns `false` once the batch is
-    /// drained.
+    /// Advances to the next record. Returns `false` once the batch is drained.
     #[inline(always)]
-    fn advance<H: RecordHeaderKind>(
-        &mut self,
-        input_dbn_version: Option<DbnVersion>,
-        data: &[u8],
-    ) -> bool {
+    fn advance(&mut self) -> bool {
         if !self.has_next() {
             return false;
         }
-        self.current = self.drained;
-        // Validated when the batch decoded this record
-        self.drained += input_frame_len::<H>(input_dbn_version, &data[self.current..])
-            .expect("batch records were validated when decoded");
-        self.remaining -= 1;
+        self.current = self.offsets[self.next];
+        self.next += 1;
         true
     }
 
     /// The offset of the first record the caller hasn't taken yet.
     fn undrained_offset(&self) -> Option<usize> {
-        self.has_next().then_some(self.drained)
+        self.has_next().then(|| self.offsets[self.next])
     }
 }
 
@@ -1649,23 +1640,28 @@ trait RecRefBuf<'a, H: RecordHeaderKind> {
     type Return;
 
     fn has_capacity(&self, record_count: usize) -> bool;
-    fn push(&mut self, record_count: usize, rec_ref: RecordRef<'a, H>);
+    fn push(&mut self, record_count: usize, offset: usize, rec_ref: RecordRef<'a, H>);
     fn finalize(self, record_count: usize) -> Self::Return;
 }
 
-struct BatchRecRefBuf;
+#[derive(Default)]
+struct BatchRecRefBuf {
+    offsets: [usize; BATCH_LEN],
+}
 
 impl<'a, H: RecordHeaderKind> RecRefBuf<'a, H> for BatchRecRefBuf {
-    type Return = usize;
+    type Return = RecordBatch;
 
     fn has_capacity(&self, record_count: usize) -> bool {
         record_count < BATCH_LEN
     }
 
-    fn push(&mut self, _: usize, _: RecordRef<'a, H>) {}
+    fn push(&mut self, record_count: usize, offset: usize, _: RecordRef<'a, H>) {
+        self.offsets[record_count] = offset;
+    }
 
     fn finalize(self, record_count: usize) -> Self::Return {
-        record_count
+        RecordBatch::new(self.offsets, record_count)
     }
 }
 
@@ -1681,7 +1677,7 @@ impl<'a, H: RecordHeaderKind> RecRefBuf<'a, H> for VecRecRefBuf<'_, 'a, H> {
         self.limit.is_none_or(|l| l.get() > record_count as u64)
     }
 
-    fn push(&mut self, _: usize, rec_ref: RecordRef<'a, H>) {
+    fn push(&mut self, _: usize, _: usize, rec_ref: RecordRef<'a, H>) {
         self.recs.push(rec_ref);
     }
 
@@ -1697,7 +1693,7 @@ impl<'a, H: RecordHeaderKind> RecRefBuf<'a, H> for &'a mut [Option<RecordRef<'a,
         record_count < self.len()
     }
 
-    fn push(&mut self, record_count: usize, rec_ref: RecordRef<'a, H>) {
+    fn push(&mut self, record_count: usize, _: usize, rec_ref: RecordRef<'a, H>) {
         self[record_count] = Some(rec_ref);
     }
 
@@ -1717,7 +1713,7 @@ impl<'a, H: RecordHeaderKind> RecRefBuf<'a, H> for &mut [MaybeUninit<*const H>] 
         record_count < self.len()
     }
 
-    fn push(&mut self, record_count: usize, rec_ref: RecordRef<'a, H>) {
+    fn push(&mut self, record_count: usize, _: usize, rec_ref: RecordRef<'a, H>) {
         self[record_count] = MaybeUninit::new(rec_ref.header());
     }
 
@@ -1787,6 +1783,7 @@ fn input_header_len<H: RecordHeaderKind>(input_dbn_version: Option<DbnVersion>) 
     }
 }
 
+#[inline(always)]
 fn input_frame_len<H: RecordHeaderKind>(
     input_dbn_version: Option<DbnVersion>,
     data: &[u8],

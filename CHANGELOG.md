@@ -34,6 +34,8 @@
 - Added the `@databento/dbn` Node.js package with a `DbnDecoder` that decodes DBN
   versions 1 to 3, raw or Zstandard-compressed, and returns each write's records in one
   buffer
+- Improved the performance of decoding DBN records with `DbnFsm::process_batch()` and
+  the DBN decoders' `decode_ref()`
 - Added `DynFieldAccess::debug_with()` for formatting a DBN version 4 record with every
   field its stream layout declares, including extension fields
 - Changed `DbnFsm::process_many_raw()` to work with version 4's header
