@@ -44,10 +44,8 @@ pub struct V4DecoderOptions {
     /// Whether records are expected to have `ts_out` appended. Only applicable with
     /// `skip_metadata` and an input version below 4.
     pub ts_out: bool,
-    /// Buffer size in bytes, or 0 to use the default. With the
-    /// `DbnV4Decoder_space`-`DbnV4Decoder_fill` path the buffer has to be big enough to
-    /// hold the largest record in the stream. `DbnV4Decoder_write_all` grows the buffer
-    /// as needed.
+    /// The initial buffer size in bytes, or 0 to use the default. Both
+    /// `DbnV4Decoder_space` and `DbnV4Decoder_write_all` grow the buffer as needed.
     pub buffer_size: usize,
     /// Whether to return framing records, such as record group headers, from
     /// `DbnV4Decoder_process_many` instead of skipping them.
