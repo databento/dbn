@@ -13,10 +13,10 @@ The DBN specification includes a simple, self-describing metadata header and a f
 All official Databento client libraries use DBN under the hood, both as a data interchange format and for in-memory representation of data.
 DBN is also the default encoding for all Databento APIs, including live data streaming, historical data streaming, and batch flat files.
 
-This repository contains both  libraries and a CLI tool for working with DBN files and streams.
+This repository contains both libraries and a CLI tool for working with DBN files and streams.
 Python bindings for `dbn` are provided in the `databento_dbn` package.
 
-For more details, read our [introduction to DBN](https://databento.com/docs/standards-and-conventions/databento-binary-encoding).
+For more details, read our [introduction to DBN](https://databento.com/docs/conventions/databento-binary-encoding).
 
 ## Features
 

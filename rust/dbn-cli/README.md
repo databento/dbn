@@ -5,10 +5,10 @@
 [![Current Crates.io Version](https://img.shields.io/crates/v/dbn-cli.svg)](https://crates.io/crates/dbn-cli)
 
 This crate provides a CLI tool `dbn` for converting [Databento](https://databento.com)
-Binary Encoding (DBN) files to text formats, as well as updating legacy DBZ files to
+Binary Encoding (DBN) files to text and columnar formats, as well as updating legacy DBZ files to
 DBN.
 
-For more information about DBN, read our [introduction to DBN](https://databento.com/docs/standards-and-conventions/databento-binary-encoding).
+For more information about DBN, read our [introduction to DBN](https://databento.com/docs/conventions/databento-binary-encoding).
 
 ## Installation
 
@@ -46,7 +46,7 @@ Similarly, running
 ```sh
 dbn ohlcv-1d.dbn.zst --json | jq '.high'
 ```
-Will extract only the high prices from `ohlcv-1d.dbn.zst`.
+will extract only the high prices from `ohlcv-1d.dbn.zst`.
 `dbn` works with both uncompressed and Zstandard-compressed DBN files.
 
 You can also save the results directly to another file by running
@@ -56,7 +56,7 @@ dbn some.dbn.zst --json --output some.json
 `dbn` will create a new file `some.json` with the data from `some.dbn.zst`
 formatted as JSON.
 
-When the file name passed `--output` or `-o` ends in `.json`, `.csv`, `.tsv`, `.dbn`,
+When the file name passed to `--output` or `-o` ends in `.json`, `.csv`, `.tsv`, `.dbn`,
 `.parquet`, `.arrow`, or `.feather`, you can omit the output format flag.
 ```sh
 dbn another.dbn.zst -o data.csv
@@ -76,25 +76,26 @@ dbn aapl.trades.dbn tsla.trades.dbn nvda.trades.dbn -o equities.trades.dbn
 # Or by date
 dbn equs-mini-20250331.dbn equs-mini-20250401.dbn equs-mini-20250402.dbn -o equs-mini-2025W14.dbn
 ```
-The only limitation is they must be from the same dataset.
+The files must have the same dataset, `stype_in`, `stype_out`, and `ts_out`.
+To merge files of different DBN versions, pass `--upgrade` with the version to upgrade to, such as `--upgrade 3`.
 
 ### Splitting DBN files
 You can also split one DBN file into several by passing `--split-by`/`-S` with a split method and
 `--output-pattern`/`-O` with a pattern for the output file names.
 ```sh
 # By schema, such as from a live data capture
-dbn opra-pillar-20260114.dbn.zst --split-by schema --output-pattern 'opra-pillar-2026114.{schema}.dbn.zst'
+dbn opra-pillar-20260114.dbn.zst --split-by schema --output-pattern 'opra-pillar-20260114.{schema}.dbn.zst'
 # By time
 dbn opra-pillar-202512.ohlcv-1s.dbn.zst --split-by day --output-pattern 'opra-pillar-{date}.ohlcv-1s.dbn.zst'
 # By symbol, with the short argument forms
-dbn equs-mini-20260114.dbn.zst -S symbol -O 'equs-mini-2026014-{symbol}.dbn.zst'
+dbn equs-mini-20260114.dbn.zst -S symbol -O 'equs-mini-20260114-{symbol}.dbn.zst'
 ```
 
 ### Compressing the output
 In addition to reading Zstandard-compressed files, `dbn` can also write compressed JSON and CSV.
 
 ```sh
-dbn ohlcv-1d.dbn -o ohclv-1d.json.zst
+dbn ohlcv-1d.dbn -o ohlcv-1d.json.zst
 ```
 
 or explicitly

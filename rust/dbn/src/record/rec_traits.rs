@@ -20,7 +20,7 @@ pub trait MboRec: Record {
     /// The order price where every 1 unit corresponds to 1e-9, i.e. 1/1,000,000,000 or
     /// 0.000000001.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     fn price(&self) -> i64;
 
     /// The order quantity.
@@ -35,25 +35,25 @@ pub trait MboRec: Record {
 
     /// The event action. Can be **A**dd, **C**ancel, **M**odify, clea**R** book, **T**rade, **F**ill, or **N**one.
     ///
-    /// See [Action](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#action).
+    /// See [Action](https://databento.com/docs/conventions/common-fields-enums-types#action).
     fn raw_action(&self) -> c_char;
 
     /// The side that initiates the event. Can be **A**sk for a sell order (or sell aggressor in
     /// a trade), **B**id for a buy order (or buy aggressor in a trade), or **N**one where no side is specified.
     ///
-    /// See [Side](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#side).
+    /// See [Side](https://databento.com/docs/conventions/common-fields-enums-types#side).
     fn raw_side(&self) -> c_char;
 
     /// The capture-server-received timestamp expressed as the number of nanoseconds
     /// since the UNIX epoch.
     ///
-    /// See [ts_recv](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv).
+    /// See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
     fn raw_ts_recv(&self) -> u64;
 
     /// The matching-engine-sending timestamp expressed as the number of nanoseconds before
     /// `ts_recv`.
     ///
-    /// See [ts_in_delta](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-in-delta).
+    /// See [ts_in_delta](https://databento.com/docs/conventions/common-fields-enums-types#ts-in-delta).
     fn raw_ts_in_delta(&self) -> i32;
 
     /// The message sequence number assigned at the venue.
@@ -115,7 +115,7 @@ pub trait MboRec: Record {
 pub trait TradeRec: Record {
     /// The trade price where every 1 unit corresponds to 1e-9, i.e. 1/1,000,000,000 or 0.000000001.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     fn price(&self) -> i64;
 
     /// The order quantity.
@@ -123,12 +123,12 @@ pub trait TradeRec: Record {
 
     /// The event action. Always **T**rade in the trades schema.
     ///
-    /// See [Action](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#action).
+    /// See [Action](https://databento.com/docs/conventions/common-fields-enums-types#action).
     fn raw_action(&self) -> c_char;
 
     /// The side that initiates the trade. Can be **A**sk for a sell aggressor in a trade, **B**id for a buy aggressor in a trade, or **N**one where no side is specified.
     ///
-    /// See [Side](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#side).
+    /// See [Side](https://databento.com/docs/conventions/common-fields-enums-types#side).
     fn raw_side(&self) -> c_char;
 
     /// A bit field indicating event end, message characteristics, and data quality.
@@ -138,13 +138,13 @@ pub trait TradeRec: Record {
     /// The capture-server-received timestamp expressed as the number of nanoseconds
     /// since the UNIX epoch.
     ///
-    /// See [ts_recv](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv).
+    /// See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
     fn raw_ts_recv(&self) -> u64;
 
     /// The matching-engine-sending timestamp expressed as the number of nanoseconds before
     /// `ts_recv`.
     ///
-    /// See [ts_in_delta](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-in-delta).
+    /// See [ts_in_delta](https://databento.com/docs/conventions/common-fields-enums-types#ts-in-delta).
     fn raw_ts_in_delta(&self) -> i32;
 
     /// The message sequence number assigned at the venue.
@@ -207,7 +207,7 @@ pub trait Mbp1Rec: Record {
     /// The order price where every 1 unit corresponds to 1e-9, i.e. 1/1,000,000,000 or
     /// 0.000000001.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     fn price(&self) -> i64;
 
     /// The order quantity.
@@ -215,13 +215,13 @@ pub trait Mbp1Rec: Record {
 
     /// The event action. Can be **A**dd, **C**ancel, **M**odify, clea**R** book, or **T**rade.
     ///
-    /// See [Action](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#action).
+    /// See [Action](https://databento.com/docs/conventions/common-fields-enums-types#action).
     fn raw_action(&self) -> c_char;
 
     /// The side that initiates the event. Can be **A**sk for a sell order (or sell aggressor in
     /// a trade), **B**id for a buy order (or buy aggressor in a trade), or **N**one where no side is specified.
     ///
-    /// See [Side](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#side).
+    /// See [Side](https://databento.com/docs/conventions/common-fields-enums-types#side).
     fn raw_side(&self) -> c_char;
 
     /// A bit field indicating event end, message characteristics, and data quality.
@@ -231,13 +231,13 @@ pub trait Mbp1Rec: Record {
     /// The capture-server-received timestamp expressed as the number of nanoseconds
     /// since the UNIX epoch.
     ///
-    /// See [ts_recv](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv).
+    /// See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
     fn raw_ts_recv(&self) -> u64;
 
     /// The matching-engine-sending timestamp expressed as the number of nanoseconds before
     /// `ts_recv`.
     ///
-    /// See [ts_in_delta](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-in-delta).
+    /// See [ts_in_delta](https://databento.com/docs/conventions/common-fields-enums-types#ts-in-delta).
     fn raw_ts_in_delta(&self) -> i32;
 
     /// The message sequence number assigned at the venue.
@@ -303,7 +303,7 @@ pub trait Mbp10Rec: Record {
     /// The order price where every 1 unit corresponds to 1e-9, i.e. 1/1,000,000,000 or
     /// 0.000000001.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     fn price(&self) -> i64;
 
     /// The order quantity.
@@ -311,13 +311,13 @@ pub trait Mbp10Rec: Record {
 
     /// The event action. Can be **A**dd, **C**ancel, **M**odify, clea**R** book, or **T**rade.
     ///
-    /// See [Action](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#action).
+    /// See [Action](https://databento.com/docs/conventions/common-fields-enums-types#action).
     fn raw_action(&self) -> c_char;
 
     /// The side that initiates the event. Can be **A**sk for a sell order (or sell aggressor in
     /// a trade), **B**id for a buy order (or buy aggressor in a trade), or **N**one where no side is specified.
     ///
-    /// See [Side](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#side).
+    /// See [Side](https://databento.com/docs/conventions/common-fields-enums-types#side).
     fn raw_side(&self) -> c_char;
 
     /// A bit field indicating event end, message characteristics, and data quality.
@@ -330,13 +330,13 @@ pub trait Mbp10Rec: Record {
     /// The capture-server-received timestamp expressed as the number of nanoseconds
     /// since the UNIX epoch.
     ///
-    /// See [ts_recv](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv).
+    /// See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
     fn raw_ts_recv(&self) -> u64;
 
     /// The matching-engine-sending timestamp expressed as the number of nanoseconds before
     /// `ts_recv`.
     ///
-    /// See [ts_in_delta](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-in-delta).
+    /// See [ts_in_delta](https://databento.com/docs/conventions/common-fields-enums-types#ts-in-delta).
     fn raw_ts_in_delta(&self) -> i32;
 
     /// The message sequence number assigned at the venue.
@@ -403,7 +403,7 @@ pub trait BboRec: Record {
     /// or 0.000000001. Will be [`UNDEF_PRICE`](crate::UNDEF_PRICE) if there was no last trade
     /// in the session.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     fn price(&self) -> i64;
 
     /// The quantity of the last trade.
@@ -413,7 +413,7 @@ pub trait BboRec: Record {
     /// aggressor in a trade), **B**id for a buy order (or buy aggressor in a trade), or
     /// **N**one where no side is specified.
     ///
-    /// See [Side](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#side).
+    /// See [Side](https://databento.com/docs/conventions/common-fields-enums-types#side).
     fn raw_side(&self) -> c_char;
 
     /// A bit field indicating event end, message characteristics, and data quality.
@@ -423,7 +423,7 @@ pub trait BboRec: Record {
     /// The end timestamp of the interval capture-server-received timestamp expressed as the
     /// number of nanoseconds since the UNIX epoch.
     ///
-    /// See [ts_recv](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv).
+    /// See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
     fn raw_ts_recv(&self) -> u64;
 
     /// The message sequence number assigned at the venue of the last update.
@@ -470,7 +470,7 @@ pub trait Cmbp1Rec: Record {
     /// The order price where every 1 unit corresponds to 1e-9, i.e. 1/1,000,000,000 or
     /// 0.000000001.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     fn price(&self) -> i64;
 
     /// The order quantity.
@@ -478,13 +478,13 @@ pub trait Cmbp1Rec: Record {
 
     /// The event action. Can be **A**dd, **C**ancel, **M**odify, clea**R** book, or **T**rade.
     ///
-    /// See [Action](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#action).
+    /// See [Action](https://databento.com/docs/conventions/common-fields-enums-types#action).
     fn raw_action(&self) -> c_char;
 
     /// The side that initiates the event. Can be **A**sk for a sell order (or sell aggressor in
     /// a trade), **B**id for a buy order (or buy aggressor in a trade), or **N**one where no side is specified.
     ///
-    /// See [Side](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#side).
+    /// See [Side](https://databento.com/docs/conventions/common-fields-enums-types#side).
     fn raw_side(&self) -> c_char;
 
     /// A bit field indicating event end, message characteristics, and data quality.
@@ -494,13 +494,13 @@ pub trait Cmbp1Rec: Record {
     /// The capture-server-received timestamp expressed as the number of nanoseconds
     /// since the UNIX epoch.
     ///
-    /// See [ts_recv](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv).
+    /// See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
     fn raw_ts_recv(&self) -> u64;
 
     /// The matching-engine-sending timestamp expressed as the number of nanoseconds before
     /// `ts_recv`.
     ///
-    /// See [ts_in_delta](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-in-delta).
+    /// See [ts_in_delta](https://databento.com/docs/conventions/common-fields-enums-types#ts-in-delta).
     fn raw_ts_in_delta(&self) -> i32;
 
     /// The top of the order book.
@@ -564,7 +564,7 @@ pub trait CbboRec: Record {
     /// or 0.000000001. Will be [`UNDEF_PRICE`](crate::UNDEF_PRICE) if there was no last trade
     /// in the session.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     fn price(&self) -> i64;
 
     /// The quantity of the last trade.
@@ -574,7 +574,7 @@ pub trait CbboRec: Record {
     /// aggressor in a trade), **B**id for a buy order (or buy aggressor in a trade), or
     /// **N**one where no side is specified.
     ///
-    /// See [Side](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#side).
+    /// See [Side](https://databento.com/docs/conventions/common-fields-enums-types#side).
     fn raw_side(&self) -> c_char;
 
     /// A bit field indicating event end, message characteristics, and data quality.
@@ -584,7 +584,7 @@ pub trait CbboRec: Record {
     /// The end timestamp of the interval capture-server-received timestamp expressed as the
     /// number of nanoseconds since the UNIX epoch.
     ///
-    /// See [ts_recv](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv).
+    /// See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
     fn raw_ts_recv(&self) -> u64;
 
     /// The top of the order book.
@@ -628,25 +628,25 @@ pub trait OhlcvRec: Record {
     /// The open price for the bar where every 1 unit corresponds to 1e-9, i.e. 1/1,000,000,000
     /// or 0.000000001.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     fn open(&self) -> i64;
 
     /// The high price for the bar where every 1 unit corresponds to 1e-9, i.e. 1/1,000,000,000
     /// or 0.000000001.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     fn high(&self) -> i64;
 
     /// The low price for the bar where every 1 unit corresponds to 1e-9, i.e. 1/1,000,000,000
     /// or 0.000000001.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     fn low(&self) -> i64;
 
     /// The close price for the bar where every 1 unit corresponds to 1e-9, i.e. 1/1,000,000,000
     /// or 0.000000001.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     fn close(&self) -> i64;
 
     /// The total volume traded during the aggregation period.
@@ -703,7 +703,7 @@ pub trait StatusRec: Record {
     /// The capture-server-received timestamp expressed as the number of nanoseconds
     /// since the UNIX epoch.
     ///
-    /// See [ts_recv](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv).
+    /// See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
     fn raw_ts_recv(&self) -> u64;
 
     /// The type of status change.
@@ -797,13 +797,13 @@ pub trait InstrumentDefRec: Record {
     /// The capture-server-received timestamp expressed as the number of nanoseconds
     /// since the UNIX epoch.
     ///
-    /// See [ts_recv](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv).
+    /// See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
     fn raw_ts_recv(&self) -> u64;
 
     /// The minimum constant tick for the instrument where every 1 unit corresponds to 1e-9, i.e.
     /// 1/1,000,000,000 or 0.000000001.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     fn min_price_increment(&self) -> i64;
 
     /// The multiplier to convert the venue's display price to the conventional price where every
@@ -812,7 +812,7 @@ pub trait InstrumentDefRec: Record {
 
     /// The instrument ID assigned by the publisher. May be the same as `instrument_id`.
     ///
-    /// See [Instrument identifiers](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers)
+    /// See [Instrument identifiers](https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers)
     fn raw_instrument_id(&self) -> u64;
 
     /// The minimum quantity required for a round lot of the instrument. Multiples of this
@@ -1128,27 +1128,27 @@ pub trait ImbalanceRec: Record {
     /// The capture-server-received timestamp expressed as the number of nanoseconds
     /// since the UNIX epoch.
     ///
-    /// See [ts_recv](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv).
+    /// See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
     fn raw_ts_recv(&self) -> u64;
 
     /// The price at which the imbalance shares are calculated, where every 1 unit corresponds
     /// to 1e-9, i.e. 1/1,000,000,000 or 0.000000001. Will be [`UNDEF_PRICE`](crate::UNDEF_PRICE)
     /// when unused.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     fn ref_price(&self) -> i64;
 
     /// The hypothetical auction-clearing price for both cross and continuous orders where every
     /// 1 unit corresponds to 1e-9, i.e. 1/1,000,000,000 or 0.000000001.
     /// Will be [`UNDEF_PRICE`](crate::UNDEF_PRICE) when unused.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     fn cont_book_clr_price(&self) -> i64;
 
     /// The hypothetical auction-clearing price for cross orders only where every 1 unit corresponds
     /// to 1e-9, i.e. 1/1,000,000,000 or 0.000000001. Will be [`UNDEF_PRICE`](crate::UNDEF_PRICE) when unused.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     fn auct_interest_clr_price(&self) -> i64;
 
     /// The quantity of shares that are eligible to be matched at [`ref_price`](Self::ref_price).
@@ -1167,7 +1167,7 @@ pub trait ImbalanceRec: Record {
     /// The market side of the [`total_imbalance_qty`](Self::total_imbalance_qty).
     /// Can be **A**sk, **B**id, or **N**one.
     ///
-    /// See [Side](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#side).
+    /// See [Side](https://databento.com/docs/conventions/common-fields-enums-types#side).
     fn raw_side(&self) -> c_char;
 
     /// The auction time expressed as the number of nanoseconds since the
@@ -1313,7 +1313,7 @@ pub trait StatRec: Record {
     /// The capture-server-received timestamp expressed as the number of nanoseconds
     /// since the UNIX epoch.
     ///
-    /// See [ts_recv](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv).
+    /// See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
     fn raw_ts_recv(&self) -> u64;
 
     /// The reference timestamp of the statistic value expressed as the number of
@@ -1325,7 +1325,7 @@ pub trait StatRec: Record {
     /// 1/1,000,000,000 or 0.000000001. Will be [`UNDEF_PRICE`](crate::UNDEF_PRICE)
     /// when unused.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     fn price(&self) -> i64;
 
     /// The value for non-price statistics. Will be [`UNDEF_STAT_QUANTITY`](crate::UNDEF_STAT_QUANTITY)
@@ -1338,7 +1338,7 @@ pub trait StatRec: Record {
     /// The matching-engine-sending timestamp expressed as the number of nanoseconds before
     /// `ts_recv`.
     ///
-    /// See [ts_in_delta](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-in-delta).
+    /// See [ts_in_delta](https://databento.com/docs/conventions/common-fields-enums-types#ts-in-delta).
     fn raw_ts_in_delta(&self) -> i32;
 
     /// The type of statistic value contained in the message. Refer to the

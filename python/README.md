@@ -6,7 +6,7 @@
 [![pypi-version](https://img.shields.io/pypi/v/databento_dbn)](https://pypi.org/project/databento-dbn)
 
 Python bindings for the `dbn` Rust library, used by the [Databento Python client library](https://github.com/databento/databento-python).
-For more information about the encoding, read our [introduction to DBN](https://databento.com/docs/standards-and-conventions/databento-binary-encoding).
+For more information about the encoding, read our [introduction to DBN](https://databento.com/docs/conventions/databento-binary-encoding).
 
 Using this library is for advanced users and is not fully documented or supported.
 
@@ -19,17 +19,17 @@ pip install -U databento-dbn
 
 ## Usage and documentation
 
-See the [documentation](https://databento.com/docs/quickstart?historical=python&live=python) for the Python client library.
+See the [documentation](https://databento.com/docs/quickstart?lang=python) for the Python client library.
 
 ## Building
 
-`databento-dbn` is written in Rust, so you'll need to have [Rust installed](https://www.rust-lang.org/)
+`databento-dbn` is written in Rust, so you'll need to have [Rust installed](https://rust-lang.org/)
 as well as [Maturin](https://github.com/PyO3/maturin).
 
 To build, run the following commands:
 ```sh
 git clone https://github.com/databento/dbn
-cd dbn
+cd dbn/python
 maturin build
 ```
 
@@ -41,7 +41,6 @@ This will install a package named `databento-dbn` in your current Python environ
 
 Alternatively, [uv](https://docs.astral.sh/uv/) can manage the development environment:
 ```sh
-cd python
 uv sync                 # create .venv with maturin and build databento-dbn into it
 uv run maturin develop  # rebuild after editing the Rust sources
 ```

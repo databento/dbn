@@ -12,7 +12,7 @@ use std::fmt::{self, Display, Formatter};
 use dbn_macros::MockPyo3;
 use num_enum::{IntoPrimitive, TryFromPrimitive};
 
-/// A [record type](https://databento.com/docs/standards-and-conventions/common-fields-enums-types),
+/// A [record type](https://databento.com/docs/conventions/common-fields-enums-types),
 /// i.e. a sentinel for different types implementing [`HasRType`](crate::record::HasRType).
 ///
 /// Use in [`RecordHeader`](crate::RecordHeader) to indicate the type of record,
@@ -255,7 +255,7 @@ impl Display for RType {
     }
 }
 
-/// A [side](https://databento.com/docs/standards-and-conventions/common-fields-enums-types)
+/// A [side](https://databento.com/docs/conventions/common-fields-enums-types)
 /// of the market. The side of the market for resting orders, or the side of the
 /// aggressor for trades.
 #[derive(
