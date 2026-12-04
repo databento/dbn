@@ -32,3 +32,5 @@ find \
     -type f \
     -name "pyproject.toml" \
     -exec sed -Ei "s/version\s*=\s*\"${OLD_VERSION}\"/version = \"=${NEW_VERSION}\"/" {} \;
+# Replace Node package version
+(cd "${PROJECT_ROOT_DIR}/js" && npm version --no-git-tag-version "${NEW_VERSION}") || exit 1

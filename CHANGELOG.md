@@ -3,6 +3,9 @@
 ## 0.77.0 - Upcoming
 
 ### Enhancements
+- Added the `@databento/dbn` Node.js package with a `DbnDecoder` that decodes DBN
+  versions 1 to 3, raw or Zstandard-compressed, and returns each write's records in one
+  buffer
 - Added `DynFieldAccess::debug_with()` for formatting a DBN version 4 record with every
   field its stream layout declares, including extension fields
 - Added DBN version 4 support to the C API

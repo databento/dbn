@@ -1,6 +1,7 @@
 [workspace]
 members = [
   "c",
+  "js",
   "python",
   "rust/dbn-cli",
   "rust/dbn-macros",
@@ -20,6 +21,9 @@ license = "Apache-2.0"
 anyhow = "1.0.105"
 arrow = { version = "60", default-features = false }
 csv = "1.4"
+napi = { version = "3.16.2", features = ["napi8"] }
+napi-build = "2.6.0"
+napi-derive = "3.7.1"
 parquet = { version = "60", default-features = false }
 pyo3 = "0.29.3"
 rstest = "0.26.1"

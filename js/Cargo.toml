@@ -1,0 +1,22 @@
+[package]
+name = "databento-dbn-node"
+description = "Node.js library written in Rust for working with Databento Binary Encoding (DBN)"
+# This crate should only be published as an npm package
+publish = false
+authors.workspace = true
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+dbn = { path = "../rust/dbn" }
+napi.workspace = true
+napi-derive.workspace = true
+zstd.workspace = true
+
+[build-dependencies]
+napi-build.workspace = true

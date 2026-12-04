@@ -30,6 +30,7 @@ See the respective READMEs for usage details:
 - [`dbn`](rust/dbn/README.md): Rust library crate
 - [`dbn-cli`](rust/dbn-cli/README.md): CLI crate providing a `dbn` binary
 - [`databento-dbn`](python/README.md): Python package
+- [`@databento/dbn`](js/README.md): Node.js package
 
 ## License
 
