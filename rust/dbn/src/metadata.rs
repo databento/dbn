@@ -100,12 +100,20 @@ impl Metadata {
         MetadataBuilder::default()
     }
 
-    /// An index over this stream's layout, for resolving fields the compiled structs
-    /// don't hold. `None` for DBN versions 1-3, which carry no layout.
-    pub fn layout_index(&self) -> Option<LayoutIndex> {
+    /// Builds an index over this stream's layout, for resolving fields the compiled
+    /// structs don't hold. `None` for DBN versions 1-3, which carry no layout.
+    ///
+    /// Decoders build one index per stream and expose it through `layout_index()`, so
+    /// prefer that while decoding.
+    ///
+    /// # Errors
+    /// This function returns an error if a record layout lacks a field its rtype
+    /// requires.
+    pub fn layout_index(&self) -> crate::Result<Option<LayoutIndex>> {
         self.layout
             .as_ref()
             .map(|layout| LayoutIndex::new(layout, crate::v4::layouts::default_layout()))
+            .transpose()
     }
 
     /// Parses the raw query start into a datetime.

@@ -57,9 +57,12 @@ pub unsafe extern "C" fn DbnMetadata_layout(metadata: *const Metadata) -> *mut S
     if wire::encode(&mut encoded, layout).is_err() {
         return null_mut();
     }
+    let Ok(index) = LayoutIndex::new(layout, default_layout()) else {
+        return null_mut();
+    };
     Box::into_raw(Box::new(StreamLayoutInfo {
         layout: layout.clone(),
-        index: LayoutIndex::new(layout, default_layout()),
+        index,
         encoded,
     }))
 }

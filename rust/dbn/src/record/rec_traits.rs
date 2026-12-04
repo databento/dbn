@@ -792,7 +792,7 @@ pub trait StatusRec: Record {
 /// version.
 ///
 /// The version 4 struct holds only some of its fields, so in version 4 a
-/// [`ResolvedInstrumentDefRef`](crate::v4::ResolvedInstrumentDefRef) implements this trait.
+/// [`Ref`](crate::v4::Ref) implements this trait.
 pub trait InstrumentDefRec: Record {
     /// The capture-server-received timestamp expressed as the number of nanoseconds
     /// since the UNIX epoch.
@@ -1123,7 +1123,7 @@ pub trait InstrumentDefRec: Record {
 /// version.
 ///
 /// The version 4 struct holds only some of its fields, so in version 4 a
-/// [`ResolvedImbalanceRef`](crate::v4::ResolvedImbalanceRef) implements this trait.
+/// [`Ref`](crate::v4::Ref) implements this trait.
 pub trait ImbalanceRec: Record {
     /// The capture-server-received timestamp expressed as the number of nanoseconds
     /// since the UNIX epoch.
@@ -1455,7 +1455,7 @@ pub trait ErrorRec: Record {
 /// version.
 ///
 /// The version 4 struct holds only some of its fields, so in version 4 a
-/// [`ResolvedSymbolMappingRef`](crate::v4::ResolvedSymbolMappingRef) implements this trait.
+/// [`Ref`](crate::v4::Ref) implements this trait.
 pub trait SymbolMappingRec: Record {
     /// The start of the mapping interval expressed as the number of nanoseconds since
     /// the UNIX epoch.

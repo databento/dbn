@@ -7,7 +7,7 @@
 use std::mem::size_of;
 
 use dbn::{
-    layout::{DynFieldAccess, LayoutIndex, StreamLayoutBuilder},
+    layout::{LayoutIndex, StreamLayoutBuilder},
     v4::{self, fields, rtype},
     MboMsg, Record, RecordBuf, RecordHeaderMut, RecordMut, RecordRef, RecordRefMut, WithTsOut,
     SYMBOL_CSTR_LEN,
@@ -135,9 +135,11 @@ fn v4_typed_view_holds_only_base_bytes() {
     let rec = buf.as_rec_ref();
     let mbo = rec.get::<v4::MboMsg>().unwrap();
     assert_eq!(mbo.as_ref().len(), size_of::<v4::MboMsg>());
-    assert_eq!(mbo.field(&index, fields::TS_OUT), None);
     assert_eq!(rec.as_ref().len(), size_of::<v4::MboMsg>() + 8);
-    assert_eq!(rec.field(&index, fields::TS_OUT), Some(TS_OUT));
+    let resolved = index.resolve(rec).unwrap();
+    assert_eq!(resolved.field(fields::TS_OUT), Some(TS_OUT));
+    let mbo = resolved.get::<v4::MboMsg>().unwrap();
+    assert_eq!(mbo.field(fields::TS_OUT), Some(TS_OUT));
 }
 
 #[test]
@@ -167,7 +169,7 @@ fn v4_mbo_with_ts_out() -> (v4::RecordBuf, LayoutIndex) {
     mbo.field(fields::TS_OUT, "ts_out");
     mbo.finish();
     let layout = sb.build().unwrap();
-    let index = LayoutIndex::new(&layout, v4::layouts::default_layout());
+    let index = LayoutIndex::new(&layout, v4::layouts::default_layout()).unwrap();
 
     let base = size_of::<v4::MboMsg>();
     let mut buf = v4::RecordBuf::from(v4::MboMsg::default());

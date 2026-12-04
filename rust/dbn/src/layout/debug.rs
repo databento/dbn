@@ -7,24 +7,24 @@ use crate::{
 
 use super::{
     decode_bit_set, decode_enum, display_fields, elem_size, window, BitSetValue, EnumValue,
-    FieldDef, LayoutIndex,
+    FieldDef, RecordIndex, StreamDefs,
 };
 
-pub(super) fn fmt_record(
+pub(crate) fn fmt_record(
     f: &mut fmt::Formatter<'_>,
-    index: &LayoutIndex,
-    rtype: u16,
+    index: &RecordIndex,
     bytes: &[u8],
 ) -> fmt::Result {
-    let Some(rec) = index.record_layout(rtype) else {
+    if index.record_len().is_none() {
         return f
             .debug_struct("UnknownRecord")
-            .field("rtype", &format_args!("{rtype:#06X}"))
+            .field("rtype", &format_args!("{:#06X}", index.rtype()))
             .finish_non_exhaustive();
-    };
+    }
+    let rec = index.layout();
     fmt_struct(
         f,
-        index,
+        index.defs(),
         &rec.name,
         &rec.field_defs,
         &rec.field_names,
@@ -34,7 +34,7 @@ pub(super) fn fmt_record(
 
 fn fmt_struct(
     f: &mut fmt::Formatter<'_>,
-    index: &LayoutIndex,
+    index: &StreamDefs,
     name: &str,
     defs: &[FieldDef],
     names: &[String],
@@ -54,7 +54,7 @@ fn fmt_struct(
 
 fn fmt_field(
     f: &mut fmt::Formatter<'_>,
-    index: &LayoutIndex,
+    index: &StreamDefs,
     def: &FieldDef,
     bytes: &[u8],
 ) -> fmt::Result {
@@ -78,7 +78,7 @@ fn fmt_field(
 
 fn fmt_value(
     f: &mut fmt::Formatter<'_>,
-    index: &LayoutIndex,
+    index: &StreamDefs,
     def: &FieldDef,
     bytes: &[u8],
 ) -> fmt::Result {
@@ -140,8 +140,8 @@ fn fmt_scalar(f: &mut fmt::Formatter<'_>, value: ScalarValue<'_>) -> fmt::Result
 #[cfg(test)]
 mod tests {
     use super::super::{
-        tests::{sample_mbo, sample_trade, trade_with_ext, trades_with_ts_out},
-        DynFieldAccess, StreamLayoutBuilder,
+        tests::{sample_mbo, sample_trade, trade_with_ext, trades_layout, trades_with_ts_out},
+        LayoutIndex, StreamLayoutBuilder,
     };
     use super::*;
     use crate::{
@@ -151,9 +151,15 @@ mod tests {
 
     #[test]
     fn debug_with_labels_enums_and_bit_sets() {
-        let index = LayoutIndex::new(default_layout(), default_layout());
+        let index = LayoutIndex::new(default_layout(), default_layout()).unwrap();
         assert_eq!(
-            format!("{:?}", sample_mbo().debug_with(&index)),
+            format!(
+                "{:?}",
+                index
+                    .resolve(v4::RecordRef::from(&sample_mbo()))
+                    .unwrap()
+                    .debug_with()
+            ),
             "MboMsg { hd: RecordHeader { rtype: 160, publisher_id: 1, instrument_id: 555, \
              ts_event: 111 }, order_id: 42, price: 123.000000000, size: 7, \
              flags: BAD_TS_RECV | PUBLISHER_SPECIFIC (10), channel_id: 3, action: ADD, \
@@ -163,26 +169,38 @@ mod tests {
 
     #[test]
     fn debug_with_names_extension_fields() {
-        let index = LayoutIndex::new(&trades_with_ts_out(), default_layout());
-        let rec = trade_with_ext::<64>(&777u64.to_le_bytes());
-        let debug = format!("{:?}", rec.debug_with(&index));
+        let index = LayoutIndex::new(&trades_with_ts_out(), default_layout()).unwrap();
+        let buf = trade_with_ext::<64>(&777u64.to_le_bytes());
+        let rec = index.resolve(buf.as_rec_ref()).unwrap();
+        let debug = format!("{:?}", rec.debug_with());
         assert!(debug.ends_with("sequence: 88, ts_out: 777 }"), "{debug}");
     }
 
     #[test]
-    fn debug_with_omits_absent_extension_fields() {
-        let index = LayoutIndex::new(&trades_with_ts_out(), default_layout());
+    fn debug_with_omits_undeclared_extension_fields() {
+        let index = LayoutIndex::new(&trades_layout(), default_layout()).unwrap();
         let trade = sample_trade();
-        let debug = format!("{:?}", crate::RecordRef::from(&trade).debug_with(&index));
+        let rec = index.resolve(v4::RecordRef::from(&trade)).unwrap();
+        let debug = format!("{:?}", rec.debug_with());
         assert!(debug.ends_with("sequence: 88 }"), "{debug}");
     }
 
     #[test]
+    fn rec_debug_with_names_extension_fields() {
+        let index = LayoutIndex::new(&trades_with_ts_out(), default_layout()).unwrap();
+        let buf = trade_with_ext::<64>(&777u64.to_le_bytes());
+        let rec = index.resolve(buf.as_rec_ref()).unwrap();
+        let debug = format!("{:?}", rec.try_get::<v4::TradeMsg>().unwrap().debug_with());
+        assert!(debug.ends_with("sequence: 88, ts_out: 777 }"), "{debug}");
+    }
+
+    #[test]
     fn debug_with_nests_struct_arrays() {
-        let index = LayoutIndex::new(default_layout(), default_layout());
+        let index = LayoutIndex::new(default_layout(), default_layout()).unwrap();
         let mut mbp10 = v4::Mbp10Msg::default();
         mbp10.levels[0].bid_px = 1_000_000_000;
-        let debug = format!("{:?}", mbp10.debug_with(&index));
+        let rec = index.resolve(v4::RecordRef::from(&mbp10)).unwrap();
+        let debug = format!("{:?}", rec.debug_with());
         assert!(
             debug.contains("levels: [BidAskPair { bid_px: 1.000000000, ask_px: UNDEF_PRICE, "),
             "{debug}"
@@ -191,27 +209,36 @@ mod tests {
     }
 
     #[test]
-    fn debug_with_names_uncompiled_and_unknown_rtypes() {
+    fn debug_with_names_uncompiled_and_framing_rtypes() {
         let uncompiled = 0x01A0;
         let mut sb = StreamLayoutBuilder::new(1, 8);
         let mut r = sb.record(uncompiled, 0, "CustomTradeMsg");
         r.field(fields::PRICE, "price");
         r.finish();
-        let index = LayoutIndex::new(&sb.build().unwrap(), default_layout());
-        let mut rec = trade_with_ext::<64>(&[]);
-        rec.header_mut().set_rtype(uncompiled);
+        let index = LayoutIndex::new(&sb.build().unwrap(), default_layout()).unwrap();
+        let mut buf = trade_with_ext::<64>(&[]);
+        buf.header_mut().set_rtype(uncompiled);
         // SAFETY: the buffer holds 64 bytes
-        unsafe { rec.header_mut().set_record_size(32) };
+        unsafe { buf.header_mut().set_record_size(32) };
 
         assert_eq!(
-            format!("{:?}", rec.debug_with(&index)),
+            format!(
+                "{:?}",
+                index.resolve(buf.as_rec_ref()).unwrap().debug_with()
+            ),
             "CustomTradeMsg { hd: RecordHeader { rtype: 416, publisher_id: 1, \
              instrument_id: 555, ts_event: 111 }, price: 123.000000000 }"
         );
-        rec.header_mut().set_rtype(uncompiled + 1);
+        buf.header_mut().set_rtype(0x00F1);
+        let framing = index.resolve(buf.as_rec_ref()).unwrap();
+        assert!(framing.index().record_len().is_none());
+        assert_eq!(framing.index().rtype(), 0x00F1);
         assert_eq!(
-            format!("{:?}", rec.debug_with(&index)),
-            "UnknownRecord { rtype: 0x01A1, .. }"
+            format!(
+                "{:?}",
+                index.resolve(buf.as_rec_ref()).unwrap().debug_with()
+            ),
+            "UnknownRecord { rtype: 0x00F1, .. }"
         );
     }
 }

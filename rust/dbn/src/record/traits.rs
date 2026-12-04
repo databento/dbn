@@ -269,8 +269,25 @@ impl RecordHeaderMut for crate::v4::RecordHeader {
 }
 
 mod private {
-    pub trait Sealed {}
+    use super::RecordHeaderMut;
 
-    impl Sealed for super::RecordHeader {}
-    impl Sealed for crate::v4::RecordHeader {}
+    pub trait Sealed {
+        /// # Safety
+        /// See [`RecordHeaderMut::set_record_size()`].
+        unsafe fn rewrite_record_size(&mut self, size: usize);
+    }
+
+    impl Sealed for super::RecordHeader {
+        unsafe fn rewrite_record_size(&mut self, size: usize) {
+            // SAFETY: same contract
+            unsafe { self.set_record_size(size) }
+        }
+    }
+
+    impl Sealed for crate::v4::RecordHeader {
+        unsafe fn rewrite_record_size(&mut self, size: usize) {
+            // SAFETY: same contract
+            unsafe { self.set_record_size(size) }
+        }
+    }
 }

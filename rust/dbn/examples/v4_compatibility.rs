@@ -1,9 +1,9 @@
 //! Forward and backward compatibility of DBN version 4 record layouts.
 //!
 //! A v4 stream's metadata carries the layout of every record type it holds. A
-//! [`LayoutIndex`] compares those layouts against the structs this build compiled. A
-//! build is forward compatible with streams from newer producers and backward
-//! compatible with streams from older ones:
+//! [`LayoutIndex`](dbn::layout::LayoutIndex) compares those layouts against the structs
+//! this build compiled. A build is forward compatible with streams from newer producers
+//! and backward compatible with streams from older ones:
 //!
 //! 1. Forward compatibility: a newer producer grew the trades base and appended an
 //!    extension field. This build still casts to its `TradeMsg` and reads both new
@@ -15,12 +15,9 @@
 use std::{ffi::c_char, mem::size_of};
 
 use dbn::{
-    decode::{
-        dbn::{fsm::DbnFsm, v4::Decoder},
-        DbnMetadata,
-    },
+    decode::dbn::{fsm::DbnFsm, v4::Decoder},
     encode::dbn::v4::Encoder,
-    layout::{DynFieldAccess, LayoutIndex, RecordLayout, StreamLayout, StreamLayoutBuilder},
+    layout::{RecordLayout, StreamLayout, StreamLayoutBuilder},
     pretty::Px,
     rtype_dispatch,
     v4::{
@@ -72,8 +69,8 @@ fn forward_compatible() -> dbn::Result<()> {
     );
     let encoded = encode(layout, false, &[trade.as_rec_ref()])?;
     let mut decoder = decoder(&encoded)?;
-    let index = decoder.metadata().layout_index().unwrap();
-    let rec = decoder.decode_ref()?.unwrap();
+    let index = decoder.layout_index().unwrap().clone();
+    let rec = decoder.decode_resolved()?.unwrap();
 
     // The hash changed, but every field the compiled struct names is at the same offset,
     // size, and type, and the wider base clears the cast's length check
@@ -90,10 +87,12 @@ fn forward_compatible() -> dbn::Result<()> {
     let base = rec.try_get::<TradeMsg>()?;
     assert_eq!(base.price, sample_trade().price);
 
-    let channel_id = rec.field(&index, fields::CHANNEL_ID).unwrap();
-    let sale_condition = rec.field(&index, fields::SALE_CONDITION).unwrap();
+    let channel_id = rec.field(fields::CHANNEL_ID).unwrap();
+    let sale_condition = rec.field(fields::SALE_CONDITION).unwrap();
     assert_eq!(channel_id, 3);
     assert_eq!(sale_condition, b'@' as c_char);
+    let sale = index.rec_offset::<TradeMsg, _>(fields::SALE_CONDITION)?;
+    assert_eq!(base.field_at(sale), Some(sale_condition));
     println!(
         "  record {} bytes, base {} (compiled {})",
         rec.record_size(),
@@ -108,16 +107,16 @@ fn forward_compatible() -> dbn::Result<()> {
     Ok(())
 }
 
-fn ts_out(rec: v4::RecordRef, index: &LayoutIndex) -> Option<u64> {
-    rec.field(index, fields::TS_OUT)
+fn ts_out(rec: v4::ResolvedRef) -> Option<u64> {
+    rec.field(fields::TS_OUT)
 }
 
-fn price(rec: v4::RecordRef, index: &LayoutIndex) -> Option<Decimal> {
-    rec.field(index, fields::PRICE)
+fn price(rec: v4::ResolvedRef) -> Option<Decimal> {
+    rec.field(fields::PRICE)
 }
 
-fn action(rec: v4::RecordRef, index: &LayoutIndex) -> Option<Action> {
-    rec.field(index, fields::ACTION)?.get().ok()
+fn action(rec: v4::ResolvedRef) -> Option<Action> {
+    rec.field(fields::ACTION)?.get().ok()
 }
 
 // Needs `Metadata::ts_out` checked out of band, a dispatch arm for every rtype, and
@@ -203,24 +202,23 @@ fn dynamic_access() -> dbn::Result<()> {
     )?;
 
     let mut decoder = decoder(&encoded)?;
-    let index = decoder.metadata().layout_index().unwrap();
     println!(
         "  {:<6} {:>8}  {:>14}  {:>6}",
         "rtype", "ts_out", "price", "action"
     );
-    while let Some(rec) = decoder.decode_ref()? {
+    while let Some(rec) = decoder.decode_resolved()? {
         println!(
             "  {:#06X} {:>8}  {:>14}  {:>6}",
             rec.raw_rtype(),
             // As a delta from ts_recv to keep the column narrow
-            ts_out(rec, &index).map_or("-".to_owned(), |t| (t - TS_RECV).to_string()),
-            price(rec, &index).map_or("-".to_owned(), |p| Px(p.raw).to_string()),
-            action(rec, &index).map_or("-".to_owned(), |a| (a as u8 as char).to_string()),
+            ts_out(rec).map_or("-".to_owned(), |t| (t - TS_RECV).to_string()),
+            price(rec).map_or("-".to_owned(), |p| Px(p.raw).to_string()),
+            action(rec).map_or("-".to_owned(), |a| (a as u8 as char).to_string()),
         );
-        assert_eq!(ts_out(rec, &index), Some(TS_OUT));
+        assert_eq!(ts_out(rec), Some(TS_OUT));
         if rec.raw_rtype() == RTYPE_FRACTIONAL_TRADES {
-            assert_eq!(price(rec, &index).unwrap().raw, sample_trade().price);
-            assert_eq!(action(rec, &index), Some(Action::Trade));
+            assert_eq!(price(rec).unwrap().raw, sample_trade().price);
+            assert_eq!(action(rec), Some(Action::Trade));
         }
     }
 

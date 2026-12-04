@@ -570,6 +570,7 @@ mod tests {
         trades.finish();
         let stream = sb.build().unwrap();
         let expected = LayoutIndex::new(&stream, default_layout())
+            .unwrap()
             .offset_of(rtype::MBP_0, Field::<T>::new(field.id()))
             .map_or(-1, |offset| i32::from(offset.offset()));
         let metadata = Metadata {
@@ -627,7 +628,7 @@ mod tests {
     #[test]
     fn offset_of_resolves_every_default_layout_field() {
         let metadata = v4_metadata();
-        let index = LayoutIndex::new(default_layout(), default_layout());
+        let index = LayoutIndex::new(default_layout(), default_layout()).unwrap();
         unsafe {
             let layout = DbnMetadata_layout(&metadata);
             for rec in &default_layout().record_layouts {

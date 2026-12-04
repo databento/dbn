@@ -129,6 +129,30 @@ where
     }
 }
 
+impl<R, const SYMBOL_MAP: bool> Decoder<R, crate::v4::RecordHeader, SYMBOL_MAP>
+where
+    R: io::AsyncReadExt + Unpin,
+{
+    /// Tries to decode the next record and resolve it against the stream's
+    /// [`LayoutIndex`](crate::layout::LayoutIndex). Returns `Ok(None)` if the reader is
+    /// exhausted.
+    ///
+    /// # Errors
+    /// See [`dbn::RecordDecoder::decode_resolved()`](crate::decode::dbn::RecordDecoder::decode_resolved).
+    ///
+    /// # Cancel safety
+    /// This method is cancel safe.
+    pub async fn decode_resolved(&mut self) -> crate::Result<Option<crate::v4::ResolvedRef<'_>>> {
+        if !SYMBOL_MAP {
+            return self.decoder.decode_resolved().await;
+        }
+        if !self.advance_to_data_record().await? {
+            return Ok(None);
+        }
+        self.decoder.fsm.last_resolved().transpose()
+    }
+}
+
 impl<R, H> Decoder<R, H>
 where
     R: io::AsyncReadExt + Unpin,
@@ -232,6 +256,12 @@ where
         } else {
             None
         })
+    }
+
+    /// Returns the index for resolving DBN version 4 records. See
+    /// [`DbnFsm::layout_index()`].
+    pub fn layout_index(&self) -> Option<&std::sync::Arc<crate::layout::LayoutIndex>> {
+        self.decoder.fsm.layout_index()
     }
 
     async fn advance_to_data_record(&mut self) -> Result<bool> {
@@ -544,6 +574,22 @@ where
     ) -> Result<Option<&'a T>> {
         self.decode_record().await
     }
+
+    /// Tries to decode the next record and resolve it against the stream's
+    /// [`LayoutIndex`](crate::layout::LayoutIndex). Returns `Ok(None)` if the reader is
+    /// exhausted.
+    ///
+    /// # Errors
+    /// See [`dbn::RecordDecoder::decode_resolved()`](crate::decode::dbn::RecordDecoder::decode_resolved).
+    ///
+    /// # Cancel safety
+    /// This method is cancel safe.
+    pub async fn decode_resolved(&mut self) -> crate::Result<Option<crate::v4::ResolvedRef<'_>>> {
+        if !self.fsm.has_buffered_record() && !self.fill_batch().await? {
+            return Ok(None);
+        }
+        self.fsm.next_buffered_resolved().transpose()
+    }
 }
 
 impl<R, H> RecordDecoder<R, H>
@@ -583,6 +629,12 @@ where
         self.fsm.set_ts_out(ts_out);
     }
 
+    /// Returns the index for resolving DBN version 4 records. See
+    /// [`DbnFsm::layout_index()`].
+    pub fn layout_index(&self) -> Option<&std::sync::Arc<crate::layout::LayoutIndex>> {
+        self.fsm.layout_index()
+    }
+
     /// Tries to decode a single record and returns a reference to the record that
     /// lasts until the next method call. Returns `None` if `reader` has been
     /// exhausted.
@@ -596,15 +648,22 @@ where
     /// This method is cancel safe. It can be used within a `tokio::select!` statement
     /// without the potential for corrupting the input stream.
     pub async fn decode_ref(&mut self) -> Result<Option<RecordRef<'_, H>>> {
+        if !self.fsm.has_buffered_record() && !self.fill_batch().await? {
+            return Ok(None);
+        }
+        Ok(self.fsm.next_buffered_record())
+    }
+
+    async fn fill_batch(&mut self) -> Result<bool> {
         while !self.fsm.has_buffered_record() {
             match self.fsm.process_batch() {
                 ProcessResult::ReadMore(_) => match self.reader.read(self.fsm.space()).await {
-                    Ok(0) => return Ok(None),
+                    Ok(0) => return Ok(false),
                     Ok(nbytes) => {
                         self.fsm.fill(nbytes);
                     }
                     Err(err) if err.kind() == std::io::ErrorKind::UnexpectedEof => {
-                        return Ok(None);
+                        return Ok(false);
                     }
                     Err(err) => {
                         return Err(crate::Error::io(err, "decoding record reference"));
@@ -615,7 +674,7 @@ where
                 ProcessResult::Metadata(_) => unreachable!("skipped metadata"),
             }
         }
-        Ok(self.fsm.next_buffered_record())
+        Ok(true)
     }
 
     /// Returns a mutable reference to the inner reader.

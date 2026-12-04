@@ -117,11 +117,11 @@ mod tests {
         #[values("action", "side", "flags")] name: &str,
     ) {
         let merged = trades_layout().merge([mbo_layout()]).unwrap();
-        let merged_index = LayoutIndex::new(&merged, default_layout());
+        let merged_index = LayoutIndex::new(&merged, default_layout()).unwrap();
         let source = if rtype == rtype::MBO {
-            LayoutIndex::new(&mbo_layout(), default_layout())
+            LayoutIndex::new(&mbo_layout(), default_layout()).unwrap()
         } else {
-            LayoutIndex::new(&trades_layout(), default_layout())
+            LayoutIndex::new(&trades_layout(), default_layout()).unwrap()
         };
         let label_def = source.field_by_name(rtype, name).unwrap().label_def();
         assert!(label_def.is_some());

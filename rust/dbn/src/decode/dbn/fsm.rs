@@ -7,6 +7,7 @@ use std::{
     num::NonZeroU64,
     ops::RangeInclusive,
     str::Utf8Error,
+    sync::Arc,
 };
 
 use super::aligned_buffer::AlignedBuffer;
@@ -18,7 +19,7 @@ use crate::{
     },
     layout::{
         wire::{str_len, ByteReader},
-        Upgrader,
+        LayoutIndex, Upgrader,
     },
     metadata::MetadataLengths,
     record::RecordHeaderKind,
@@ -43,6 +44,7 @@ pub struct DbnFsm<H: DecodeHeader = v3::RecordHeader> {
     buffer: AlignedBuffer,
     compat_buffer: AlignedBuffer,
     upgrader: Option<Upgrader>,
+    layout_index: Option<Arc<LayoutIndex>>,
     batch: RecordBatch,
     _header: PhantomData<H>,
 }
@@ -64,6 +66,7 @@ impl<H: DecodeHeader> std::fmt::Debug for DbnFsm<H> {
             .field("buffer_capacity", &self.buffer.capacity())
             .field("compat_buffer_capacity", &self.compat_buffer.capacity())
             .field("batch", &self.batch)
+            .field("layout_index", &self.layout_index().is_some())
             .finish_non_exhaustive()
     }
 }
@@ -135,6 +138,7 @@ pub struct DbnFsmBuilder<H: DecodeHeader = v3::RecordHeader> {
     skip_framing_records: bool,
     buffer_size: usize,
     compat_size: Option<usize>,
+    layout_index: Option<Arc<LayoutIndex>>,
     _header: PhantomData<H>,
 }
 
@@ -189,6 +193,7 @@ impl DbnFsm {
             buffer: AlignedBuffer::with_capacity(buffer_size),
             compat_buffer: AlignedBuffer::with_capacity(compat_size),
             upgrader: None,
+            layout_index: None,
             batch: RecordBatch::default(),
             _header: PhantomData,
         }
@@ -246,7 +251,7 @@ impl<H: DecodeHeader> DbnFsm<H> {
         let version = DbnVersion::for_header::<H>(version, self.upgrade_policy)?;
         self.input_dbn_version = Some(version);
         self.needs_upgrade = H::needs_upgrade(self.upgrade_policy, Some(version));
-        self.upgrader = upgrader_for(self.upgrade_policy, Some(version), self.schema, self.ts_out);
+        self.update_upgrader();
         Ok(())
     }
 
@@ -258,12 +263,7 @@ impl<H: DecodeHeader> DbnFsm<H> {
     /// Sets whether each record is expected to have `ts_out` appended.
     pub fn set_ts_out(&mut self, ts_out: bool) {
         self.ts_out = ts_out;
-        self.upgrader = upgrader_for(
-            self.upgrade_policy,
-            self.input_dbn_version,
-            self.schema,
-            ts_out,
-        );
+        self.update_upgrader();
     }
 
     /// Returns the current DBN version upgrade policy.
@@ -283,13 +283,38 @@ impl<H: DecodeHeader> DbnFsm<H> {
         }
         self.upgrade_policy = upgrade_policy;
         self.needs_upgrade = H::needs_upgrade(upgrade_policy, self.input_dbn_version);
-        self.upgrader = upgrader_for(
-            upgrade_policy,
+        self.update_upgrader();
+        Ok(())
+    }
+
+    /// Returns the index for resolving DBN version 4 records.
+    ///
+    /// While the state machine upgrades records to version 4, this is the index over
+    /// the upgrade layout. Otherwise it's the index from whichever came last of the
+    /// decoded metadata and [`set_layout_index()`](Self::set_layout_index). `None`
+    /// before either and for DBN versions 1-3.
+    #[inline]
+    pub fn layout_index(&self) -> Option<&Arc<LayoutIndex>> {
+        self.upgrader
+            .as_ref()
+            .map(Upgrader::layout_index)
+            .or(self.layout_index.as_ref())
+    }
+
+    /// Sets the index for resolving DBN version 4 records, for streams without
+    /// metadata. Decoding version 4 metadata replaces it and [`reset()`](Self::reset)
+    /// clears it. See [`layout_index()`](Self::layout_index) for when it applies.
+    pub fn set_layout_index(&mut self, layout_index: Arc<LayoutIndex>) {
+        self.layout_index = Some(layout_index);
+    }
+
+    fn update_upgrader(&mut self) {
+        self.upgrader = v4_upgrader_for(
+            self.upgrade_policy,
             self.input_dbn_version,
             self.schema,
             self.ts_out,
         );
-        Ok(())
     }
 
     pub(crate) fn set_skip_framing_records(&mut self, skip_framing_records: bool) {
@@ -302,7 +327,7 @@ impl<H: DecodeHeader> DbnFsm<H> {
     }
 
     /// Returns an immutable reference to the most recently decoded record, or `None`.
-    #[inline]
+    #[inline(always)]
     pub fn last_record(&self) -> Option<RecordRef<'_, H>> {
         match self.state {
             State::Prelude | State::Metadata { .. } | State::Record => None,
@@ -417,6 +442,7 @@ impl<H: DecodeHeader> DbnFsm<H> {
         self.buffer.reset();
         self.compat_buffer.reset();
         self.upgrader = None;
+        self.layout_index = None;
         self.input_dbn_version = None;
         self.schema = None;
         self.needs_upgrade = H::needs_upgrade(self.upgrade_policy, None);
@@ -840,12 +866,12 @@ impl<H: DecodeHeader> DbnFsm<H> {
         metadata.upgrade(self.upgrade_policy);
         self.ts_out = metadata.ts_out;
         self.schema = metadata.schema;
-        self.upgrader = upgrader_for(
-            self.upgrade_policy,
-            self.input_dbn_version,
-            self.schema,
-            self.ts_out,
-        );
+        self.update_upgrader();
+        if self.upgrader.is_none() {
+            if let Some(index) = metadata.layout_index()? {
+                self.layout_index = Some(Arc::new(index));
+            }
+        }
         self.buffer.consume(length as usize);
         // Need to shift to ensure record alignment
         self.buffer.shift();
@@ -1319,6 +1345,36 @@ impl DbnFsm {
     }
 }
 
+impl DbnFsm<v4::RecordHeader> {
+    #[inline]
+    pub(crate) fn next_buffered_resolved(&mut self) -> Option<Result<v4::ResolvedRef<'_>>> {
+        if !self
+            .batch
+            .advance::<v4::RecordHeader>(self.input_dbn_version, self.buffer.data())
+        {
+            return None;
+        }
+        self.last_resolved()
+    }
+
+    #[inline]
+    pub(crate) fn last_resolved(&self) -> Option<Result<v4::ResolvedRef<'_>>> {
+        let rec = self.last_record()?;
+        Some(match self.layout_index() {
+            Some(index) => index.resolve(rec),
+            None => Err(missing_layout_index()),
+        })
+    }
+}
+
+#[cold]
+fn missing_layout_index() -> Error {
+    Error::decode(
+        "resolving DBN version 4 records requires a layout index, either from metadata \
+         or set with `set_layout_index()`",
+    )
+}
+
 impl DecodeHeader for v3::RecordHeader {
     const DEFAULT_UPGRADE_POLICY: VersionUpgradePolicy = VersionUpgradePolicy::UpgradeToV3;
     const INPUT_DBN_VERSIONS: RangeInclusive<u8> = 1..=3;
@@ -1394,6 +1450,7 @@ impl Default for DbnFsmBuilder {
             skip_framing_records: true,
             buffer_size: DbnFsm::DEFAULT_BUF_SIZE,
             compat_size: None,
+            layout_index: None,
             _header: PhantomData,
         }
     }
@@ -1425,7 +1482,7 @@ impl<H: DecodeHeader> DbnFsmBuilder<H> {
             // Otherwise decoding the metadata validates the policy
             DbnVersion::validate_policy::<H>(upgrade_policy)?;
         }
-        Ok(DbnFsm {
+        let mut fsm = DbnFsm {
             input_dbn_version: self.input_dbn_version,
             upgrade_policy,
             needs_upgrade: H::needs_upgrade(upgrade_policy, self.input_dbn_version),
@@ -1446,10 +1503,13 @@ impl<H: DecodeHeader> DbnFsmBuilder<H> {
                     0
                 }
             })),
-            upgrader: upgrader_for(upgrade_policy, self.input_dbn_version, None, self.ts_out),
+            upgrader: None,
+            layout_index: self.layout_index.clone(),
             batch: RecordBatch::default(),
             _header: PhantomData,
-        })
+        };
+        fsm.update_upgrader();
+        Ok(fsm)
     }
 
     /// Sets the input DBN version. Only applicable if skipping metadata, otherwise  it
@@ -1476,6 +1536,7 @@ impl<H: DecodeHeader> DbnFsmBuilder<H> {
             skip_framing_records: self.skip_framing_records,
             buffer_size: self.buffer_size,
             compat_size: self.compat_size,
+            layout_index: self.layout_index,
             _header: PhantomData,
         }
     }
@@ -1522,6 +1583,13 @@ impl<H: DecodeHeader> DbnFsmBuilder<H> {
         self.compat_size = Some(compat_size);
         self
     }
+
+    /// Sets the index for resolving DBN version 4 records, for streams without
+    /// metadata. See [`DbnFsm::set_layout_index()`].
+    pub fn layout_index(mut self, layout_index: Arc<LayoutIndex>) -> Self {
+        self.layout_index = Some(layout_index);
+        self
+    }
 }
 
 /// The caller's progress through the records decoded by [`DbnFsm::process_batch()`].
@@ -1554,6 +1622,7 @@ impl RecordBatch {
 
     /// Advances to the next record in `data`. Returns `false` once the batch is
     /// drained.
+    #[inline(always)]
     fn advance<H: RecordHeaderKind>(
         &mut self,
         input_dbn_version: Option<DbnVersion>,
@@ -1702,6 +1771,7 @@ impl Default for DbnFsm {
             buffer: AlignedBuffer::with_capacity(Self::DEFAULT_BUF_SIZE),
             compat_buffer: AlignedBuffer::with_capacity(0),
             upgrader: None,
+            layout_index: None,
             batch: RecordBatch::default(),
             _header: PhantomData,
         }
@@ -1760,7 +1830,7 @@ fn is_framing<H: RecordHeaderKind>(input_dbn_version: Option<DbnVersion>, data: 
     }
 }
 
-fn upgrader_for(
+fn v4_upgrader_for(
     upgrade_policy: VersionUpgradePolicy,
     input_dbn_version: Option<DbnVersion>,
     schema: Option<Schema>,
@@ -1771,11 +1841,8 @@ fn upgrader_for(
             if upgrade_policy.target_version() == Some(v4::DBN_VERSION)
                 && upgrade_policy.is_upgrade_situation(v) =>
         {
-            Some(Upgrader::new(
-                v,
-                &crate::layout::upgrade_layout(ts_out, schema),
-                schema,
-            ))
+            let layout = crate::layout::upgrade_layout(ts_out, schema);
+            Some(Upgrader::new(v, &layout, schema))
         }
         _ => None,
     }
@@ -3174,5 +3241,63 @@ mod tests {
         target.write_all(rec.as_ref());
         assert!(matches!(target.process(), ProcessResult::Record(())));
         assert_eq!(target.last_record().unwrap().as_ref(), rec.as_ref());
+    }
+
+    #[test]
+    fn test_v4_upgrade_builds_one_index() -> crate::Result<()> {
+        let metadata = Metadata::builder()
+            .schema(Some(Schema::Trades))
+            .start(1)
+            .end(None)
+            .dataset(Dataset::IfusImpact)
+            .stype_in(None)
+            .stype_out(SType::InstrumentId)
+            .build();
+        let mut buf = Vec::new();
+        DbnEncoder::new(&mut buf, &metadata)?.encode_record(&TradeMsg::default())?;
+
+        let mut target = DbnFsm::builder().header::<v4::RecordHeader>().build()?;
+        target.write_all(&buf);
+        assert!(matches!(target.process(), ProcessResult::Metadata(_)));
+        assert!(
+            target.layout_index.is_none(),
+            "metadata index skipped while upgrading"
+        );
+        let upgrade_index = target
+            .upgrader
+            .as_ref()
+            .expect("upgrading to v4")
+            .layout_index();
+        assert!(Arc::ptr_eq(target.layout_index().unwrap(), upgrade_index));
+        assert!(matches!(target.process(), ProcessResult::Record(())));
+        target.last_resolved().unwrap()?;
+        Ok(())
+    }
+
+    #[test]
+    fn test_caller_layout_index_survives_setters() -> crate::Result<()> {
+        let layout = crate::layout::upgrade_layout(false, Some(Schema::Trades));
+        let caller = Arc::new(LayoutIndex::new(&layout, v4::layouts::default_layout())?);
+        let mut target = DbnFsm::builder()
+            .header::<v4::RecordHeader>()
+            .skip_metadata(true)
+            .input_dbn_version(Some(v4::DBN_VERSION))?
+            .layout_index(caller.clone())
+            .build()?;
+        target.set_ts_out(true);
+        assert!(Arc::ptr_eq(target.layout_index().unwrap(), &caller));
+
+        target.set_input_dbn_version(3)?;
+        assert!(
+            !Arc::ptr_eq(target.layout_index().unwrap(), &caller),
+            "upgrade index applies while upgrading"
+        );
+        target.set_ts_out(false);
+        target.set_input_dbn_version(v4::DBN_VERSION)?;
+        assert!(
+            Arc::ptr_eq(target.layout_index().unwrap(), &caller),
+            "no stale upgrade index"
+        );
+        Ok(())
     }
 }

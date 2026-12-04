@@ -3,11 +3,23 @@
 ## 0.77.0 - Upcoming
 
 ### Enhancements
-- Added the `@databento/dbn` Node.js package with a `DbnDecoder` that decodes DBN
-  versions 1 to 3, raw or Zstandard-compressed, and returns each write's records in one
-  buffer
-- Added `DynFieldAccess::debug_with()` for formatting a DBN version 4 record with every
-  field its stream layout declares, including extension fields
+- Added `v4::ResolvedRef` and `v4::Ref`, DBN version 4 record references that carry
+  their rtype's `RecordIndex`, from `LayoutIndex::resolve()` and the v4 decoders'
+  `decode_resolved()`. They read extension fields with `field()` and `field_at()`
+  without an index argument, format every field the stream layout declares
+  with `debug_with()`, and `Ref` implements the `*Rec` traits for every record type. They
+  replace `DynFieldAccess`, the `*Offsets` types, and the `Resolved*Ref` types
+- Added `layout_index()` to `DbnFsm` and the DBN decoders for the index they resolve
+  DBN version 4 records against, and `DbnFsm::set_layout_index()` and
+  `DbnFsmBuilder::layout_index()` for streams without metadata
+- Added `LayoutIndex::rec_offset()` for resolving a field once across every rtype of a
+  record type, for use with `Ref::field_at()`
+- Changed `LayoutIndex::new()` and `Metadata::layout_index()` to return an error when a
+  stream layout lacks a field required by its record type
+- Changed `RecordBuf::set()` and `RecordBuf::from()` to store a copy of a DBN version 4
+  record struct whose header describes extension fields as a record without them instead
+  of panicking. Added `TryFrom<v4::ResolvedRef>` and `TryFrom<v4::Ref>` for copying a
+  record with its extension fields
 - Added DBN version 4 support to the C API
   - Added `DbnV4Decoder` for decoding DBN versions 1 to 4 into version 4 records,
     optionally passing through framing records such as record group headers
@@ -19,6 +31,11 @@
     declares it with the expected type
   - Added `DbnV4Metadata_from_ref()` and `DbnRecordGroup_encode()` for encoding version
     4 metadata and record group headers
+- Added the `@databento/dbn` Node.js package with a `DbnDecoder` that decodes DBN
+  versions 1 to 3, raw or Zstandard-compressed, and returns each write's records in one
+  buffer
+- Added `DynFieldAccess::debug_with()` for formatting a DBN version 4 record with every
+  field its stream layout declares, including extension fields
 - Changed `DbnFsm::process_many_raw()` to work with version 4's header
 - Added `DynField::has_type()` for checking a field's type when it's only known at
   runtime
@@ -28,9 +45,6 @@
 ### Breaking changes
 - Changed `TsSymbolMap` and `PitSymbolMap` to use `u64` instrument IDs to support DBN
   version 4
-- Changed `resolve()` of `ResolvedInstrumentDefRef`, `ResolvedImbalanceRef`, and
-  `ResolvedSymbolMappingRef` to take a `v4::RecordRef` and return an error if it
-  references a different record type
 - Changed `encode_record()` and `encode_records()` of the DBN encoders to return an
   error for a record whose header describes more bytes than the record holds, such as a
   copy of a record borrowed from a buffer with an appended `ts_out`

@@ -161,6 +161,12 @@ where
         })
     }
 
+    /// Returns the index for resolving DBN version 4 records. See
+    /// [`DbnFsm::layout_index()`].
+    pub fn layout_index(&self) -> Option<&std::sync::Arc<crate::layout::LayoutIndex>> {
+        self.decoder.fsm.layout_index()
+    }
+
     fn advance_to_data_record(&mut self) -> crate::Result<bool> {
         while self.decoder.decode_ref()?.is_some() {
             let Some(framing) = self.decoder.fsm.last_framing_record() else {
@@ -169,6 +175,45 @@ where
             super::update_symbol_map(&self.metadata, &mut self.symbol_map, framing)?;
         }
         Ok(false)
+    }
+}
+
+impl<R, const SYMBOL_MAP: bool> Decoder<R, crate::v4::RecordHeader, SYMBOL_MAP>
+where
+    R: io::Read,
+{
+    /// Tries to decode the next record and resolve it against the stream's
+    /// [`LayoutIndex`](crate::layout::LayoutIndex). Returns `Ok(None)` if the reader is
+    /// exhausted.
+    ///
+    /// # Errors
+    /// See [`RecordDecoder::decode_resolved()`].
+    ///
+    /// # Examples
+    /// The resolved record borrows the decoder, so it can't outlive the next call:
+    ///
+    /// ```compile_fail,E0499
+    /// use dbn::{
+    ///     decode::dbn::{fsm::DbnFsm, v4::Decoder},
+    ///     v4,
+    /// };
+    ///
+    /// let fsm = DbnFsm::builder().header::<v4::RecordHeader>().build()?;
+    /// let mut decoder = Decoder::with_fsm([].as_slice(), fsm)?;
+    /// let first = decoder.decode_resolved()?.unwrap();
+    /// let _second = decoder.decode_resolved();
+    /// let _ = first.header();
+    /// # Ok::<_, dbn::Error>(())
+    /// ```
+    #[inline]
+    pub fn decode_resolved(&mut self) -> crate::Result<Option<crate::v4::ResolvedRef<'_>>> {
+        if !SYMBOL_MAP {
+            return self.decoder.decode_resolved();
+        }
+        if !self.advance_to_data_record()? {
+            return Ok(None);
+        }
+        self.decoder.fsm.last_resolved().transpose()
     }
 }
 
@@ -432,6 +477,22 @@ where
     ) -> crate::Result<Option<&T>> {
         self.decode_record()
     }
+
+    /// Tries to decode the next record and resolve it against the stream's
+    /// [`LayoutIndex`](crate::layout::LayoutIndex). Returns `Ok(None)` if the reader is exhausted.
+    ///
+    /// # Errors
+    /// This function returns an error if reading fails or it encounters an invalid
+    /// record. A record whose rtype the stream's layout doesn't declare, or whose
+    /// length differs from the declared one, is an error for that record only: the
+    /// next call decodes the record after it.
+    #[inline]
+    pub fn decode_resolved(&mut self) -> crate::Result<Option<crate::v4::ResolvedRef<'_>>> {
+        if !self.fsm.has_buffered_record() && !self.fill_batch()? {
+            return Ok(None);
+        }
+        self.fsm.next_buffered_resolved().transpose()
+    }
 }
 
 impl<R, H> RecordDecoder<R, H>
@@ -471,6 +532,12 @@ where
         self.fsm.set_ts_out(ts_out);
     }
 
+    /// Returns the index for resolving DBN version 4 records. See
+    /// [`DbnFsm::layout_index()`].
+    pub fn layout_index(&self) -> Option<&std::sync::Arc<crate::layout::LayoutIndex>> {
+        self.fsm.layout_index()
+    }
+
     /// Returns a mutable reference to the inner reader.
     pub fn get_mut(&mut self) -> &mut R {
         &mut self.reader
@@ -494,15 +561,22 @@ where
     /// error of a kind other than `io::ErrorKind::UnexpectedEof` upon reading.
     /// It will also return an error if it encounters an invalid record.
     pub fn decode_ref(&mut self) -> crate::Result<Option<RecordRef<'_, H>>> {
+        if !self.fsm.has_buffered_record() && !self.fill_batch()? {
+            return Ok(None);
+        }
+        Ok(self.fsm.next_buffered_record())
+    }
+
+    fn fill_batch(&mut self) -> crate::Result<bool> {
         while !self.fsm.has_buffered_record() {
             match self.fsm.process_batch() {
                 ProcessResult::ReadMore(_) => match self.reader.read(self.fsm.space()) {
-                    Ok(0) => return Ok(None),
+                    Ok(0) => return Ok(false),
                     Ok(nbytes) => {
                         self.fsm.fill(nbytes);
                     }
                     Err(err) if err.kind() == std::io::ErrorKind::UnexpectedEof => {
-                        return Ok(None);
+                        return Ok(false);
                     }
                     Err(err) => {
                         return Err(crate::Error::io(err, "decoding record reference"));
@@ -513,7 +587,7 @@ where
                 ProcessResult::Metadata(_) => unreachable!("skipped metadata"),
             }
         }
-        Ok(self.fsm.next_buffered_record())
+        Ok(true)
     }
 }
 
@@ -786,7 +860,7 @@ mod tests {
         RecordBuf, RecordHeader, Result, SType, Schema, TradeMsg, WithTsOut,
     };
     use crate::{
-        layout::{DynFieldAccess, Verdict},
+        layout::Verdict,
         record::str_to_c_chars,
         v4::{fields, types::Decimal},
         InstrumentClass, MatchAlgorithm, Side,
@@ -1190,12 +1264,12 @@ mod tests {
             crate::decode::dbn::v4::Decoder::with_fsm(encoded.as_slice(), fsm_v4().unwrap())
                 .unwrap();
         let metadata = decoder.metadata().clone();
-        let index = metadata.layout_index().unwrap();
+        let index = metadata.layout_index().unwrap().unwrap();
         assert_eq!(
             index.verdict(crate::v4::rtype::INSTRUMENT_DEF),
             Some(Verdict::Compiled)
         );
-        let rec = decoder.decode_ref().unwrap().unwrap();
+        let rec = decoder.decode_resolved().unwrap().unwrap();
 
         let def = rec.try_get::<crate::v4::InstrumentDefMsg>().unwrap();
         assert_eq!(def.hd.instrument_id, 42_005_804);
@@ -1203,30 +1277,30 @@ mod tests {
         assert_eq!(def.min_price_increment, 250_000_000);
         assert_eq!(def.instrument_class, InstrumentClass::Call as c_char);
         assert_eq!(def.channel_id, 13);
-        assert_eq!(rec.field(&index, fields::RAW_SYMBOL), Some("ESZ5 C6800"));
+        assert_eq!(rec.field(fields::RAW_SYMBOL), Some("ESZ5 C6800"));
         assert_eq!(
-            rec.field(&index, fields::STRIKE_PRICE),
+            rec.field(fields::STRIKE_PRICE),
             Some(Decimal {
                 raw: 6_800_000_000_000,
                 scale: -9
             })
         );
         assert_eq!(
-            rec.field(&index, fields::EXPIRATION),
+            rec.field(fields::EXPIRATION),
             Some(1_766_154_600_000_000_000)
         );
-        assert_eq!(rec.field(&index, fields::CURRENCY), Some("USD"));
-        assert_eq!(rec.field(&index, fields::EXCHANGE), Some("XCME"));
-        assert_eq!(rec.field(&index, fields::ASSET), Some("ES"));
-        assert_eq!(rec.field(&index, fields::UNDERLYING), Some("ESZ5"));
-        assert_eq!(rec.field(&index, fields::LEG_COUNT), Some(0));
-        assert_eq!(rec.field(&index, fields::LEG_RAW_SYMBOL), Some(""));
+        assert_eq!(rec.field(fields::CURRENCY), Some("USD"));
+        assert_eq!(rec.field(fields::EXCHANGE), Some("XCME"));
+        assert_eq!(rec.field(fields::ASSET), Some("ES"));
+        assert_eq!(rec.field(fields::UNDERLYING), Some("ESZ5"));
+        assert_eq!(rec.field(fields::LEG_COUNT), Some(0));
+        assert_eq!(rec.field(fields::LEG_RAW_SYMBOL), Some(""));
 
         let mut json = Vec::new();
         let mut encoder =
             crate::encode::json::v4::Encoder::new(&mut json, &metadata, false, false, false)
                 .unwrap();
-        encoder.encode_record_ref(rec).unwrap();
+        encoder.encode_record_ref(rec.into()).unwrap();
         let json = String::from_utf8(json).unwrap();
         assert!(json.contains(r#""currency":"USD""#), "{json}");
         assert!(json.contains(r#""underlying":"ESZ5""#), "{json}");
@@ -1258,27 +1332,20 @@ mod tests {
         let mut decoder =
             crate::decode::dbn::v4::Decoder::with_fsm(encoded.as_slice(), fsm_v4().unwrap())
                 .unwrap();
-        let index = decoder.metadata().layout_index().unwrap();
-        let rec = decoder.decode_ref().unwrap().unwrap();
+        let rec = decoder.decode_resolved().unwrap().unwrap();
 
-        assert_eq!(rec.field(&index, fields::LEG_COUNT), Some(2));
-        assert_eq!(rec.field(&index, fields::LEG_INDEX), Some(1));
+        assert_eq!(rec.field(fields::LEG_COUNT), Some(2));
+        assert_eq!(rec.field(fields::LEG_INDEX), Some(1));
+        assert_eq!(rec.field(fields::LEG_INSTRUMENT_ID), Some(42_005_804));
+        assert_eq!(rec.field(fields::LEG_RAW_SYMBOL), Some("ESZ5 C6800"));
         assert_eq!(
-            rec.field(&index, fields::LEG_INSTRUMENT_ID),
-            Some(42_005_804)
-        );
-        assert_eq!(
-            rec.field(&index, fields::LEG_RAW_SYMBOL),
-            Some("ESZ5 C6800")
-        );
-        assert_eq!(
-            rec.field(&index, fields::LEG_SIDE).unwrap().get().unwrap(),
+            rec.field(fields::LEG_SIDE).unwrap().get().unwrap(),
             Side::Ask
         );
     }
 
     #[test]
-    fn test_v4_definition_offsets_read_upgraded_v3_fields() -> Result<()> {
+    fn test_v4_definition_rec_reads_upgraded_v3_fields() -> Result<()> {
         let leg = v3::InstrumentDefMsg {
             leg_side: Side::Ask as c_char,
             leg_price: 1_250_000_000,
@@ -1289,10 +1356,10 @@ mod tests {
         };
         let encoded = definitions(3, &[leg]);
         let mut decoder = crate::decode::dbn::v4::Decoder::with_fsm(encoded.as_slice(), fsm_v4()?)?;
-        let offsets =
-            crate::v4::InstrumentDefOffsets::resolve(&decoder.metadata().layout_index().unwrap())?;
-        let rec = decoder.decode_ref()?.unwrap();
-        let def = crate::v4::ResolvedInstrumentDefRef::resolve(rec, &offsets)?;
+        let def = decoder
+            .decode_resolved()?
+            .unwrap()
+            .try_get::<crate::v4::InstrumentDefMsg>()?;
 
         assert_eq!(def.raw_symbol()?, "ESZ5 C6800");
         assert_eq!(def.strike_price(), Some(6_800_000_000_000));
@@ -1315,7 +1382,7 @@ mod tests {
     }
 
     #[test]
-    fn test_v4_imbalance_offsets_read_upgraded_v3_fields() -> Result<()> {
+    fn test_v4_imbalance_rec_reads_upgraded_v3_fields() -> Result<()> {
         let imbalance = v3::ImbalanceMsg {
             hd: RecordHeader::new::<v3::ImbalanceMsg>(
                 rtype::IMBALANCE,
@@ -1337,10 +1404,10 @@ mod tests {
         let index = crate::layout::LayoutIndex::new(
             &crate::layout::upgrade_layout(false, None),
             crate::v4::layouts::default_layout(),
-        );
-        let offsets = crate::v4::ImbalanceOffsets::resolve(&index)?;
-        let rec = decoder.decode_ref()?.unwrap();
-        let imbalance = crate::v4::ResolvedImbalanceRef::resolve(rec, &offsets)?;
+        )
+        .unwrap();
+        let rec = index.resolve(decoder.decode_ref()?.unwrap())?;
+        let imbalance = rec.try_get::<crate::v4::ImbalanceMsg>()?;
 
         assert_eq!(
             imbalance.raw_auction_time(),
@@ -1352,7 +1419,7 @@ mod tests {
     }
 
     #[test]
-    fn test_v4_symbol_mapping_offsets_read_upgraded_v3_symbols() -> Result<()> {
+    fn test_v4_symbol_mapping_rec_reads_upgraded_v3_symbols() -> Result<()> {
         let mapping = v3::SymbolMappingMsg {
             hd: RecordHeader::new::<v3::SymbolMappingMsg>(
                 rtype::SYMBOL_MAPPING,
@@ -1373,10 +1440,10 @@ mod tests {
         let index = crate::layout::LayoutIndex::new(
             &crate::layout::upgrade_layout(false, None),
             crate::v4::layouts::default_layout(),
-        );
-        let offsets = crate::v4::SymbolMappingOffsets::resolve(&index)?;
-        let rec = decoder.decode_ref()?.unwrap();
-        let mapping = crate::v4::ResolvedSymbolMappingRef::resolve(rec, &offsets)?;
+        )
+        .unwrap();
+        let rec = index.resolve(decoder.decode_ref()?.unwrap())?;
+        let mapping = rec.try_get::<crate::v4::SymbolMappingMsg>()?;
 
         assert_eq!(mapping.stype_in_symbol()?, "ES.FUT");
         assert_eq!(mapping.stype_out_symbol()?, "ESZ5");
@@ -1392,12 +1459,11 @@ mod tests {
         Encoder::new(&mut encoded, &metadata)?
             .encode_record(&WithTsOut::new(trade_v3(), TS_OUT))?;
         let mut decoder = crate::decode::dbn::v4::Decoder::with_fsm(encoded.as_slice(), fsm_v4()?)?;
-        let index = decoder.metadata().layout_index().unwrap();
-        let rec = decoder.decode_ref()?.unwrap();
+        let rec = decoder.decode_resolved()?.unwrap();
 
         let trade = rec.try_get::<crate::v4::TradeMsg>()?;
         assert_eq!(trade.price, trade_v4().price);
-        assert_eq!(rec.field(&index, fields::TS_OUT), Some(TS_OUT));
+        assert_eq!(rec.field(fields::TS_OUT), Some(TS_OUT));
         Ok(())
     }
 
@@ -1408,7 +1474,7 @@ mod tests {
             DynReader::from_file(format!("{TEST_DATA_PATH}/opra_test_data.cmbp-1.v4.dbn.zst"))?,
             fsm_v4()?,
         )?;
-        let index = decoder.metadata().layout_index().unwrap();
+        let index = decoder.layout_index().unwrap().clone();
         let trade_id = index
             .offset_of(crate::v4::rtype::CMBP_1, fields::TRADE_ID)
             .unwrap();
@@ -1428,21 +1494,21 @@ mod tests {
             .offset_of(crate::v4::rtype::CMBP_1, fields::TS_OUT)
             .is_none());
 
-        let quote = decoder.decode_ref()?.unwrap();
+        let quote = decoder.decode_resolved()?.unwrap();
         assert_eq!(
             quote.try_get::<crate::v4::Cmbp1Msg>()?.action,
             b'A' as c_char
         );
         assert_eq!(quote.field_at(trade_id).unwrap(), 0);
-        assert_eq!(quote.field(&index, fields::SALE_CONDITION).unwrap(), 0);
+        assert_eq!(quote.field(fields::SALE_CONDITION).unwrap(), 0);
         assert_eq!(quote.field_at(sale_cond), Some(0));
-        assert!(quote.field(&index, fields::TS_OUT).is_none());
+        assert!(quote.field(fields::TS_OUT).is_none());
 
-        let trade = decoder.decode_ref()?.unwrap();
+        let trade = decoder.decode_resolved()?.unwrap();
         let trade_msg = trade.try_get::<crate::v4::Cmbp1Msg>()?;
         assert_eq!(trade_msg.action, b'T' as c_char);
         assert_eq!(
-            trade.field(&index, fields::PRICE),
+            trade.field(fields::PRICE),
             Some(Decimal {
                 raw: trade_msg.price,
                 scale: -9
@@ -1450,7 +1516,7 @@ mod tests {
         );
         assert_eq!(trade.field_at(trade_id).unwrap(), 4_118_203);
         assert_eq!(trade.field_at(sale_cond).unwrap(), b'I' as c_char);
-        assert!(trade.field(&index, fields::TS_OUT).is_none());
+        assert!(trade.field(fields::TS_OUT).is_none());
         assert!(decoder.decode_ref()?.is_none());
         Ok(())
     }
@@ -1464,7 +1530,7 @@ mod tests {
             ))?,
             fsm_v4()?,
         )?;
-        let index = decoder.metadata().layout_index().unwrap();
+        let index = decoder.layout_index().unwrap().clone();
         let raw_symbol = index
             .offset_of(crate::v4::rtype::INSTRUMENT_DEF, fields::RAW_SYMBOL)
             .unwrap();
@@ -1490,23 +1556,23 @@ mod tests {
             (1_358_954_914, "SPY   251219P00670000"),
             (1_291_846_498, "SPY   251219C00670000"),
         ] {
-            let rec = decoder.decode_ref()?.unwrap();
+            let rec = decoder.decode_resolved()?.unwrap();
             assert_eq!(rec.instrument_id(), instrument_id);
             assert_eq!(rec.field_at(raw_symbol), Some(symbol));
             assert_eq!(rec.field_at(expiration), Some(1_766_102_400_000_000_000));
             assert_eq!(
-                rec.field(&index, fields::STRIKE_PRICE),
+                rec.field(fields::STRIKE_PRICE),
                 Some(Decimal {
                     raw: 670_000_000_000,
                     scale: -9
                 })
             );
-            assert_eq!(rec.field(&index, fields::UNDERLYING_ID), Some(13));
-            assert_eq!(rec.field(&index, fields::ASSET), Some("SPY"));
-            assert_eq!(rec.field(&index, fields::UNDERLYING), Some("SPY"));
-            assert_eq!(rec.field(&index, fields::SECURITY_TYPE), Some("OPT"));
-            assert_eq!(rec.field(&index, fields::EXCHANGE), Some("OPRA"));
-            assert_eq!(rec.field(&index, fields::TS_OUT), None);
+            assert_eq!(rec.field(fields::UNDERLYING_ID), Some(13));
+            assert_eq!(rec.field(fields::ASSET), Some("SPY"));
+            assert_eq!(rec.field(fields::UNDERLYING), Some("SPY"));
+            assert_eq!(rec.field(fields::SECURITY_TYPE), Some("OPT"));
+            assert_eq!(rec.field(fields::EXCHANGE), Some("OPRA"));
+            assert_eq!(rec.field(fields::TS_OUT), None);
         }
         assert!(decoder.decode_ref()?.is_none());
         Ok(())
@@ -1523,13 +1589,14 @@ mod tests {
             .build()?;
         let trade = WithTsOut::new(trade_v3(), TS_OUT);
         let mut decoder = crate::decode::dbn::v4::RecordDecoder::with_fsm(trade.as_ref(), fsm);
-        let rec = decoder.decode_ref()?.unwrap();
         let index = crate::layout::LayoutIndex::new(
             &crate::layout::upgrade_layout(true, None),
             crate::v4::layouts::default_layout(),
-        );
+        )
+        .unwrap();
+        let rec = index.resolve(decoder.decode_ref()?.unwrap())?;
 
-        assert_eq!(rec.field(&index, fields::TS_OUT), Some(TS_OUT));
+        assert_eq!(rec.field(fields::TS_OUT), Some(TS_OUT));
         Ok(())
     }
 
@@ -2178,5 +2245,40 @@ mod tests {
         assert_eq!(*first.get::<TradeMsg>().unwrap(), trade);
         let second = iter.next().unwrap();
         assert!(matches!(second, Err(Error::Decode(_))));
+    }
+
+    #[test]
+    fn test_v4_decode_resolved_skips_undeclared_rtype() -> Result<()> {
+        use crate::{
+            test_utils::{as_ref, trade_v4_with_sale_condition, trades_with_sale_condition},
+            v4::types::Char,
+        };
+
+        let metadata = trades_with_sale_condition::<Char>();
+        let trade = trade_v4_with_sale_condition(&metadata, b"@");
+        let mut encoded = Vec::new();
+        crate::encode::dbn::v4::Encoder::new(&mut encoded, &metadata)?;
+        encoded.extend_from_slice(as_ref(&trade).as_ref());
+        encoded.extend_from_slice(mbo_v4().as_ref());
+        encoded.extend_from_slice(as_ref(&trade).as_ref());
+        let mut decoder = crate::decode::dbn::v4::Decoder::with_fsm(encoded.as_slice(), fsm_v4()?)?;
+        let sale_condition = decoder
+            .layout_index()
+            .unwrap()
+            .rec_offset::<crate::v4::TradeMsg, _>(fields::SALE_CONDITION)?;
+
+        let first = decoder
+            .decode_resolved()?
+            .unwrap()
+            .try_get::<crate::v4::TradeMsg>()?;
+        assert_eq!(first.price, trade_v4().price);
+        assert_eq!(first.as_ref(), as_ref(&trade).as_ref());
+        assert_eq!(first.field_at(sale_condition), Some(b'@' as c_char));
+        let err = decoder.decode_resolved().unwrap_err();
+        assert!(err.to_string().contains("declares no record"), "{err}");
+        let third = decoder.decode_resolved()?.unwrap();
+        assert_eq!(third.as_ref(), as_ref(&trade).as_ref());
+        assert!(decoder.decode_resolved()?.is_none());
+        Ok(())
     }
 }

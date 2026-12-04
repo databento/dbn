@@ -15,12 +15,14 @@ pub mod layouts;
 #[cfg(test)]
 mod layouts_tests;
 mod methods;
-mod offsets;
+mod rec;
 mod records;
+mod resolved_ref;
 pub mod types;
 
-pub use offsets::*;
+pub use rec::Ref;
 pub use records::*;
+pub use resolved_ref::ResolvedRef;
 
 /// The DBN version of this module.
 pub const DBN_VERSION: u8 = 4;

@@ -4,305 +4,744 @@ use crate::{
     pretty::px_to_f64,
     record::{c_chars_to_str, ts_to_dt},
     BboRec, BidAskPair, CbboRec, Cmbp1Rec, ConsolidatedBidAskPair, Error, ErrorRec, FlagSet,
-    InstrumentClass, MatchAlgorithm, MboRec, Mbp10Rec, Mbp1Rec, OhlcvRec, Result, SType,
-    SecurityUpdateAction, Side, StatRec, StatusRec, SystemRec, TradeRec,
+    ImbalanceRec, InstrumentClass, InstrumentDefRec, MatchAlgorithm, MboRec, Mbp10Rec, Mbp1Rec,
+    OhlcvRec, Result, SType, SecurityUpdateAction, Side, StatRec, StatusRec, SymbolMappingRec,
+    SystemRec, TradeRec, UserDefinedInstrument,
 };
 
 use super::*;
 
 impl MboRec for MboMsg {
+    #[inline]
     fn order_id(&self) -> u64 {
         self.order_id
     }
 
+    #[inline]
     fn price(&self) -> i64 {
         self.price
     }
 
+    #[inline]
     fn size(&self) -> u32 {
         self.size
     }
 
+    #[inline]
     fn flags(&self) -> FlagSet {
         self.flags
     }
 
+    #[inline]
     fn channel_id(&self) -> u8 {
         self.channel_id
     }
 
+    #[inline]
     fn raw_action(&self) -> c_char {
         self.action
     }
 
+    #[inline]
     fn raw_side(&self) -> c_char {
         self.side
     }
 
+    #[inline]
     fn raw_ts_recv(&self) -> u64 {
         self.ts_recv
     }
 
+    #[inline]
     fn raw_ts_in_delta(&self) -> i32 {
         self.ts_in_delta
     }
 
+    #[inline]
+    fn sequence(&self) -> u32 {
+        self.sequence
+    }
+}
+
+impl MboRec for Ref<'_, MboMsg> {
+    #[inline]
+    fn order_id(&self) -> u64 {
+        self.order_id
+    }
+
+    #[inline]
+    fn price(&self) -> i64 {
+        self.price
+    }
+
+    #[inline]
+    fn size(&self) -> u32 {
+        self.size
+    }
+
+    #[inline]
+    fn flags(&self) -> FlagSet {
+        self.flags
+    }
+
+    #[inline]
+    fn channel_id(&self) -> u8 {
+        self.channel_id
+    }
+
+    #[inline]
+    fn raw_action(&self) -> c_char {
+        self.action
+    }
+
+    #[inline]
+    fn raw_side(&self) -> c_char {
+        self.side
+    }
+
+    #[inline]
+    fn raw_ts_recv(&self) -> u64 {
+        self.ts_recv
+    }
+
+    #[inline]
+    fn raw_ts_in_delta(&self) -> i32 {
+        self.ts_in_delta
+    }
+
+    #[inline]
     fn sequence(&self) -> u32 {
         self.sequence
     }
 }
 
 impl TradeRec for TradeMsg {
+    #[inline]
     fn price(&self) -> i64 {
         self.price
     }
 
+    #[inline]
     fn size(&self) -> u32 {
         self.size
     }
 
+    #[inline]
     fn raw_action(&self) -> c_char {
         self.action
     }
 
+    #[inline]
     fn raw_side(&self) -> c_char {
         self.side
     }
 
+    #[inline]
     fn flags(&self) -> FlagSet {
         self.flags
     }
 
+    #[inline]
     fn raw_ts_recv(&self) -> u64 {
         self.ts_recv
     }
 
+    #[inline]
     fn raw_ts_in_delta(&self) -> i32 {
         self.ts_in_delta
     }
 
+    #[inline]
+    fn sequence(&self) -> u32 {
+        self.sequence
+    }
+}
+
+impl TradeRec for Ref<'_, TradeMsg> {
+    #[inline]
+    fn price(&self) -> i64 {
+        self.price
+    }
+
+    #[inline]
+    fn size(&self) -> u32 {
+        self.size
+    }
+
+    #[inline]
+    fn raw_action(&self) -> c_char {
+        self.action
+    }
+
+    #[inline]
+    fn raw_side(&self) -> c_char {
+        self.side
+    }
+
+    #[inline]
+    fn flags(&self) -> FlagSet {
+        self.flags
+    }
+
+    #[inline]
+    fn raw_ts_recv(&self) -> u64 {
+        self.ts_recv
+    }
+
+    #[inline]
+    fn raw_ts_in_delta(&self) -> i32 {
+        self.ts_in_delta
+    }
+
+    #[inline]
     fn sequence(&self) -> u32 {
         self.sequence
     }
 }
 
 impl Mbp1Rec for Mbp1Msg {
+    #[inline]
     fn price(&self) -> i64 {
         self.price
     }
 
+    #[inline]
     fn size(&self) -> u32 {
         self.size
     }
 
+    #[inline]
     fn raw_action(&self) -> c_char {
         self.action
     }
 
+    #[inline]
     fn raw_side(&self) -> c_char {
         self.side
     }
 
+    #[inline]
     fn flags(&self) -> FlagSet {
         self.flags
     }
 
+    #[inline]
     fn raw_ts_recv(&self) -> u64 {
         self.ts_recv
     }
 
+    #[inline]
     fn raw_ts_in_delta(&self) -> i32 {
         self.ts_in_delta
     }
 
+    #[inline]
     fn sequence(&self) -> u32 {
         self.sequence
     }
 
+    #[inline]
+    fn levels(&self) -> &[BidAskPair; 1] {
+        &self.levels
+    }
+}
+
+impl Mbp1Rec for Ref<'_, Mbp1Msg> {
+    #[inline]
+    fn price(&self) -> i64 {
+        self.price
+    }
+
+    #[inline]
+    fn size(&self) -> u32 {
+        self.size
+    }
+
+    #[inline]
+    fn raw_action(&self) -> c_char {
+        self.action
+    }
+
+    #[inline]
+    fn raw_side(&self) -> c_char {
+        self.side
+    }
+
+    #[inline]
+    fn flags(&self) -> FlagSet {
+        self.flags
+    }
+
+    #[inline]
+    fn raw_ts_recv(&self) -> u64 {
+        self.ts_recv
+    }
+
+    #[inline]
+    fn raw_ts_in_delta(&self) -> i32 {
+        self.ts_in_delta
+    }
+
+    #[inline]
+    fn sequence(&self) -> u32 {
+        self.sequence
+    }
+
+    #[inline]
     fn levels(&self) -> &[BidAskPair; 1] {
         &self.levels
     }
 }
 
 impl Mbp10Rec for Mbp10Msg {
+    #[inline]
     fn price(&self) -> i64 {
         self.price
     }
 
+    #[inline]
     fn size(&self) -> u32 {
         self.size
     }
 
+    #[inline]
     fn raw_action(&self) -> c_char {
         self.action
     }
 
+    #[inline]
     fn raw_side(&self) -> c_char {
         self.side
     }
 
+    #[inline]
     fn flags(&self) -> FlagSet {
         self.flags
     }
 
+    #[inline]
     fn depth(&self) -> u8 {
         self.depth
     }
 
+    #[inline]
     fn raw_ts_recv(&self) -> u64 {
         self.ts_recv
     }
 
+    #[inline]
     fn raw_ts_in_delta(&self) -> i32 {
         self.ts_in_delta
     }
 
+    #[inline]
     fn sequence(&self) -> u32 {
         self.sequence
     }
 
+    #[inline]
+    fn levels(&self) -> &[BidAskPair; 10] {
+        &self.levels
+    }
+}
+
+impl Mbp10Rec for Ref<'_, Mbp10Msg> {
+    #[inline]
+    fn price(&self) -> i64 {
+        self.price
+    }
+
+    #[inline]
+    fn size(&self) -> u32 {
+        self.size
+    }
+
+    #[inline]
+    fn raw_action(&self) -> c_char {
+        self.action
+    }
+
+    #[inline]
+    fn raw_side(&self) -> c_char {
+        self.side
+    }
+
+    #[inline]
+    fn flags(&self) -> FlagSet {
+        self.flags
+    }
+
+    #[inline]
+    fn depth(&self) -> u8 {
+        self.depth
+    }
+
+    #[inline]
+    fn raw_ts_recv(&self) -> u64 {
+        self.ts_recv
+    }
+
+    #[inline]
+    fn raw_ts_in_delta(&self) -> i32 {
+        self.ts_in_delta
+    }
+
+    #[inline]
+    fn sequence(&self) -> u32 {
+        self.sequence
+    }
+
+    #[inline]
     fn levels(&self) -> &[BidAskPair; 10] {
         &self.levels
     }
 }
 
 impl BboRec for BboMsg {
+    #[inline]
     fn price(&self) -> i64 {
         self.price
     }
 
+    #[inline]
     fn size(&self) -> u32 {
         self.size
     }
 
+    #[inline]
     fn raw_side(&self) -> c_char {
         self.side
     }
 
+    #[inline]
     fn flags(&self) -> FlagSet {
         self.flags
     }
 
+    #[inline]
     fn raw_ts_recv(&self) -> u64 {
         self.ts_recv
     }
 
+    #[inline]
     fn sequence(&self) -> u32 {
         self.sequence
     }
 
+    #[inline]
+    fn levels(&self) -> &[BidAskPair; 1] {
+        &self.levels
+    }
+}
+
+impl BboRec for Ref<'_, BboMsg> {
+    #[inline]
+    fn price(&self) -> i64 {
+        self.price
+    }
+
+    #[inline]
+    fn size(&self) -> u32 {
+        self.size
+    }
+
+    #[inline]
+    fn raw_side(&self) -> c_char {
+        self.side
+    }
+
+    #[inline]
+    fn flags(&self) -> FlagSet {
+        self.flags
+    }
+
+    #[inline]
+    fn raw_ts_recv(&self) -> u64 {
+        self.ts_recv
+    }
+
+    #[inline]
+    fn sequence(&self) -> u32 {
+        self.sequence
+    }
+
+    #[inline]
     fn levels(&self) -> &[BidAskPair; 1] {
         &self.levels
     }
 }
 
 impl Cmbp1Rec for Cmbp1Msg {
+    #[inline]
     fn price(&self) -> i64 {
         self.price
     }
 
+    #[inline]
     fn size(&self) -> u32 {
         self.size
     }
 
+    #[inline]
     fn raw_action(&self) -> c_char {
         self.action
     }
 
+    #[inline]
     fn raw_side(&self) -> c_char {
         self.side
     }
 
+    #[inline]
     fn flags(&self) -> FlagSet {
         self.flags
     }
 
+    #[inline]
     fn raw_ts_recv(&self) -> u64 {
         self.ts_recv
     }
 
+    #[inline]
     fn raw_ts_in_delta(&self) -> i32 {
         self.ts_in_delta
     }
 
+    #[inline]
+    fn levels(&self) -> &[ConsolidatedBidAskPair; 1] {
+        &self.levels
+    }
+}
+
+impl Cmbp1Rec for Ref<'_, Cmbp1Msg> {
+    #[inline]
+    fn price(&self) -> i64 {
+        self.price
+    }
+
+    #[inline]
+    fn size(&self) -> u32 {
+        self.size
+    }
+
+    #[inline]
+    fn raw_action(&self) -> c_char {
+        self.action
+    }
+
+    #[inline]
+    fn raw_side(&self) -> c_char {
+        self.side
+    }
+
+    #[inline]
+    fn flags(&self) -> FlagSet {
+        self.flags
+    }
+
+    #[inline]
+    fn raw_ts_recv(&self) -> u64 {
+        self.ts_recv
+    }
+
+    #[inline]
+    fn raw_ts_in_delta(&self) -> i32 {
+        self.ts_in_delta
+    }
+
+    #[inline]
     fn levels(&self) -> &[ConsolidatedBidAskPair; 1] {
         &self.levels
     }
 }
 
 impl CbboRec for CbboMsg {
+    #[inline]
     fn price(&self) -> i64 {
         self.price
     }
 
+    #[inline]
     fn size(&self) -> u32 {
         self.size
     }
 
+    #[inline]
     fn raw_side(&self) -> c_char {
         self.side
     }
 
+    #[inline]
     fn flags(&self) -> FlagSet {
         self.flags
     }
 
+    #[inline]
     fn raw_ts_recv(&self) -> u64 {
         self.ts_recv
     }
 
+    #[inline]
+    fn levels(&self) -> &[ConsolidatedBidAskPair; 1] {
+        &self.levels
+    }
+}
+
+impl CbboRec for Ref<'_, CbboMsg> {
+    #[inline]
+    fn price(&self) -> i64 {
+        self.price
+    }
+
+    #[inline]
+    fn size(&self) -> u32 {
+        self.size
+    }
+
+    #[inline]
+    fn raw_side(&self) -> c_char {
+        self.side
+    }
+
+    #[inline]
+    fn flags(&self) -> FlagSet {
+        self.flags
+    }
+
+    #[inline]
+    fn raw_ts_recv(&self) -> u64 {
+        self.ts_recv
+    }
+
+    #[inline]
     fn levels(&self) -> &[ConsolidatedBidAskPair; 1] {
         &self.levels
     }
 }
 
 impl OhlcvRec for OhlcvMsg {
+    #[inline]
     fn open(&self) -> i64 {
         self.open
     }
 
+    #[inline]
     fn high(&self) -> i64 {
         self.high
     }
 
+    #[inline]
     fn low(&self) -> i64 {
         self.low
     }
 
+    #[inline]
     fn close(&self) -> i64 {
         self.close
     }
 
+    #[inline]
+    fn volume(&self) -> u64 {
+        self.volume
+    }
+}
+
+impl OhlcvRec for Ref<'_, OhlcvMsg> {
+    #[inline]
+    fn open(&self) -> i64 {
+        self.open
+    }
+
+    #[inline]
+    fn high(&self) -> i64 {
+        self.high
+    }
+
+    #[inline]
+    fn low(&self) -> i64 {
+        self.low
+    }
+
+    #[inline]
+    fn close(&self) -> i64 {
+        self.close
+    }
+
+    #[inline]
     fn volume(&self) -> u64 {
         self.volume
     }
 }
 
 impl StatusRec for StatusMsg {
+    #[inline]
     fn raw_ts_recv(&self) -> u64 {
         self.ts_recv
     }
 
+    #[inline]
     fn raw_action(&self) -> u16 {
         self.action
     }
 
+    #[inline]
     fn raw_reason(&self) -> u16 {
         self.reason
     }
 
+    #[inline]
     fn raw_trading_event(&self) -> u16 {
         self.trading_event
     }
 
+    #[inline]
     fn raw_is_trading(&self) -> c_char {
         self.is_trading
     }
 
+    #[inline]
     fn raw_is_quoting(&self) -> c_char {
         self.is_quoting
     }
 
+    #[inline]
+    fn raw_is_short_sell_restricted(&self) -> c_char {
+        self.is_short_sell_restricted
+    }
+}
+
+impl StatusRec for Ref<'_, StatusMsg> {
+    #[inline]
+    fn raw_ts_recv(&self) -> u64 {
+        self.ts_recv
+    }
+
+    #[inline]
+    fn raw_action(&self) -> u16 {
+        self.action
+    }
+
+    #[inline]
+    fn raw_reason(&self) -> u16 {
+        self.reason
+    }
+
+    #[inline]
+    fn raw_trading_event(&self) -> u16 {
+        self.trading_event
+    }
+
+    #[inline]
+    fn raw_is_trading(&self) -> c_char {
+        self.is_trading
+    }
+
+    #[inline]
+    fn raw_is_quoting(&self) -> c_char {
+        self.is_quoting
+    }
+
+    #[inline]
     fn raw_is_short_sell_restricted(&self) -> c_char {
         self.is_short_sell_restricted
     }
@@ -389,6 +828,153 @@ impl InstrumentDefMsg {
     }
 }
 
+impl InstrumentDefRec for Ref<'_, InstrumentDefMsg> {
+    #[inline]
+    fn raw_ts_recv(&self) -> u64 {
+        self.ts_recv
+    }
+
+    #[inline]
+    fn min_price_increment(&self) -> i64 {
+        self.min_price_increment
+    }
+
+    #[inline]
+    fn display_factor(&self) -> i64 {
+        self.display_factor
+    }
+
+    #[inline]
+    fn raw_instrument_id(&self) -> u64 {
+        self.raw_instrument_id
+    }
+
+    #[inline]
+    fn min_lot_size_round_lot(&self) -> i32 {
+        self.min_lot_size_round_lot
+    }
+
+    #[inline]
+    fn raw_security_update_action(&self) -> c_char {
+        self.security_update_action
+    }
+
+    #[inline]
+    fn raw_instrument_class(&self) -> c_char {
+        self.instrument_class
+    }
+
+    #[inline]
+    fn raw_match_algorithm(&self) -> c_char {
+        self.match_algorithm
+    }
+
+    #[inline]
+    fn channel_id(&self) -> u8 {
+        self.channel_id
+    }
+
+    #[inline]
+    fn raw_symbol(&self) -> Result<&str> {
+        self.field(fields::RAW_SYMBOL)
+            .ok_or_else(|| Error::conversion::<&str>("`raw_symbol`"))
+    }
+
+    #[inline]
+    fn raw_expiration(&self) -> Option<u64> {
+        self.field(fields::EXPIRATION)
+    }
+
+    #[inline]
+    fn raw_activation(&self) -> Option<u64> {
+        self.field(fields::ACTIVATION)
+    }
+
+    #[inline]
+    fn high_limit_price(&self) -> Option<i64> {
+        self.field(fields::HIGH_LIMIT_PRICE).map(|px| px.raw)
+    }
+
+    #[inline]
+    fn low_limit_price(&self) -> Option<i64> {
+        self.field(fields::LOW_LIMIT_PRICE).map(|px| px.raw)
+    }
+
+    #[inline]
+    fn max_price_variation(&self) -> Option<i64> {
+        self.field(fields::MAX_PRICE_VARIATION).map(|px| px.raw)
+    }
+
+    #[inline]
+    fn unit_of_measure_qty(&self) -> Option<i64> {
+        self.field(fields::UNIT_OF_MEASURE_QTY).map(|px| px.raw)
+    }
+
+    #[inline]
+    fn min_price_increment_amount(&self) -> Option<i64> {
+        self.field(fields::MIN_PRICE_INCREMENT_AMOUNT)
+            .map(|px| px.raw)
+    }
+
+    #[inline]
+    fn price_ratio(&self) -> Option<i64> {
+        self.field(fields::PRICE_RATIO).map(|px| px.raw)
+    }
+
+    #[inline]
+    fn strike_price(&self) -> Option<i64> {
+        self.field(fields::STRIKE_PRICE).map(|px| px.raw)
+    }
+
+    #[inline]
+    fn leg_price(&self) -> Option<i64> {
+        self.field(fields::LEG_PRICE).map(|px| px.raw)
+    }
+
+    #[inline]
+    fn leg_delta(&self) -> Option<i64> {
+        self.field(fields::LEG_DELTA).map(|px| px.raw)
+    }
+
+    #[inline]
+    fn user_defined_instrument(&self) -> Result<Option<UserDefinedInstrument>> {
+        self.field(fields::USER_DEFINED_INSTRUMENT)
+            .map(|value| value.get())
+            .transpose()
+    }
+
+    #[inline]
+    fn leg_instrument_class(&self) -> Result<Option<InstrumentClass>> {
+        self.field(fields::LEG_INSTRUMENT_CLASS)
+            .map(|value| value.get())
+            .transpose()
+    }
+
+    #[inline]
+    fn leg_side(&self) -> Result<Option<Side>> {
+        self.field(fields::LEG_SIDE)
+            .map(|value| value.get())
+            .transpose()
+    }
+
+    #[inline]
+    fn leg_count(&self) -> Option<u16> {
+        self.field(fields::LEG_COUNT)
+    }
+
+    #[inline]
+    fn leg_index(&self) -> Option<u16> {
+        self.field(fields::LEG_INDEX)
+    }
+
+    #[inline]
+    fn group(&self) -> Result<Option<&str>> {
+        self.declared_field(fields::GROUP)
+            .map(|value| value.ok_or_else(|| Error::conversion::<&str>("`group`")))
+            .transpose()
+    }
+}
+
 impl ImbalanceMsg {
     /// Parses the capture-server-received timestamp into a datetime.
     /// Returns `None` if `ts_recv` contains the sentinel for a null timestamp.
@@ -444,65 +1030,233 @@ impl ImbalanceMsg {
     }
 }
 
-impl StatRec for StatMsg {
+impl ImbalanceRec for Ref<'_, ImbalanceMsg> {
+    #[inline]
     fn raw_ts_recv(&self) -> u64 {
         self.ts_recv
     }
 
+    #[inline]
+    fn ref_price(&self) -> i64 {
+        self.ref_price
+    }
+
+    #[inline]
+    fn cont_book_clr_price(&self) -> i64 {
+        self.cont_book_clr_price
+    }
+
+    #[inline]
+    fn auct_interest_clr_price(&self) -> i64 {
+        self.auct_interest_clr_price
+    }
+
+    #[inline]
+    fn paired_qty(&self) -> u32 {
+        self.paired_qty
+    }
+
+    #[inline]
+    fn total_imbalance_qty(&self) -> u32 {
+        self.total_imbalance_qty
+    }
+
+    #[inline]
+    fn auction_type(&self) -> c_char {
+        self.auction_type
+    }
+
+    #[inline]
+    fn raw_side(&self) -> c_char {
+        self.side
+    }
+
+    #[inline]
+    fn raw_auction_time(&self) -> Option<u64> {
+        self.field(fields::AUCTION_TIME)
+    }
+
+    #[inline]
+    fn ssr_filling_price(&self) -> Option<i64> {
+        self.field(fields::SSR_FILLING_PRICE).map(|px| px.raw)
+    }
+
+    #[inline]
+    fn ind_match_price(&self) -> Option<i64> {
+        self.field(fields::IND_MATCH_PRICE).map(|px| px.raw)
+    }
+
+    #[inline]
+    fn upper_collar(&self) -> Option<i64> {
+        self.field(fields::UPPER_COLLAR).map(|px| px.raw)
+    }
+
+    #[inline]
+    fn lower_collar(&self) -> Option<i64> {
+        self.field(fields::LOWER_COLLAR).map(|px| px.raw)
+    }
+
+    #[inline]
+    fn unpaired_side(&self) -> Result<Option<Side>> {
+        self.field(fields::UNPAIRED_SIDE)
+            .map(|value| value.get())
+            .transpose()
+    }
+}
+
+impl StatRec for StatMsg {
+    #[inline]
+    fn raw_ts_recv(&self) -> u64 {
+        self.ts_recv
+    }
+
+    #[inline]
     fn raw_ts_ref(&self) -> u64 {
         self.ts_ref
     }
 
+    #[inline]
     fn price(&self) -> i64 {
         self.price
     }
 
+    #[inline]
     fn quantity(&self) -> i64 {
         self.quantity
     }
 
+    #[inline]
     fn sequence(&self) -> u32 {
         self.sequence
     }
 
+    #[inline]
     fn raw_ts_in_delta(&self) -> i32 {
         self.ts_in_delta
     }
 
+    #[inline]
     fn raw_stat_type(&self) -> u16 {
         self.stat_type
     }
 
+    #[inline]
     fn channel_id(&self) -> u8 {
         self.channel_id
     }
 
+    #[inline]
     fn raw_update_action(&self) -> u8 {
         self.update_action
     }
 
+    #[inline]
+    fn stat_flags(&self) -> u8 {
+        self.stat_flags
+    }
+}
+
+impl StatRec for Ref<'_, StatMsg> {
+    #[inline]
+    fn raw_ts_recv(&self) -> u64 {
+        self.ts_recv
+    }
+
+    #[inline]
+    fn raw_ts_ref(&self) -> u64 {
+        self.ts_ref
+    }
+
+    #[inline]
+    fn price(&self) -> i64 {
+        self.price
+    }
+
+    #[inline]
+    fn quantity(&self) -> i64 {
+        self.quantity
+    }
+
+    #[inline]
+    fn sequence(&self) -> u32 {
+        self.sequence
+    }
+
+    #[inline]
+    fn raw_ts_in_delta(&self) -> i32 {
+        self.ts_in_delta
+    }
+
+    #[inline]
+    fn raw_stat_type(&self) -> u16 {
+        self.stat_type
+    }
+
+    #[inline]
+    fn channel_id(&self) -> u8 {
+        self.channel_id
+    }
+
+    #[inline]
+    fn raw_update_action(&self) -> u8 {
+        self.update_action
+    }
+
+    #[inline]
     fn stat_flags(&self) -> u8 {
         self.stat_flags
     }
 }
 
 impl ErrorRec for ErrorMsg {
+    #[inline]
     fn subscription_id(&self) -> u32 {
         self.subscription_id
     }
 
+    #[inline]
     fn raw_schema(&self) -> u16 {
         self.schema
     }
 
+    #[inline]
     fn raw_code(&self) -> u8 {
         self.code
     }
 
+    #[inline]
     fn is_last(&self) -> u8 {
         self.is_last
     }
 
+    #[inline]
+    fn err(&self) -> Result<&str> {
+        c_chars_to_str(&self.err)
+    }
+}
+
+impl ErrorRec for Ref<'_, ErrorMsg> {
+    #[inline]
+    fn subscription_id(&self) -> u32 {
+        self.subscription_id
+    }
+
+    #[inline]
+    fn raw_schema(&self) -> u16 {
+        self.schema
+    }
+
+    #[inline]
+    fn raw_code(&self) -> u8 {
+        self.code
+    }
+
+    #[inline]
+    fn is_last(&self) -> u8 {
+        self.is_last
+    }
+
+    #[inline]
     fn err(&self) -> Result<&str> {
         c_chars_to_str(&self.err)
     }
@@ -542,19 +1296,79 @@ impl SymbolMappingMsg {
     }
 }
 
+impl SymbolMappingRec for Ref<'_, SymbolMappingMsg> {
+    #[inline]
+    fn raw_start_ts(&self) -> u64 {
+        self.start_ts
+    }
+
+    #[inline]
+    fn raw_end_ts(&self) -> u64 {
+        self.end_ts
+    }
+
+    #[inline]
+    fn raw_stype_in(&self) -> u8 {
+        self.stype_in
+    }
+
+    #[inline]
+    fn raw_stype_out(&self) -> u8 {
+        self.stype_out
+    }
+
+    #[inline]
+    fn stype_in_symbol(&self) -> Result<&str> {
+        self.field(fields::STYPE_IN_SYMBOL)
+            .ok_or_else(|| Error::conversion::<&str>("`stype_in_symbol`"))
+    }
+
+    #[inline]
+    fn stype_out_symbol(&self) -> Result<&str> {
+        self.field(fields::STYPE_OUT_SYMBOL)
+            .ok_or_else(|| Error::conversion::<&str>("`stype_out_symbol`"))
+    }
+}
+
 impl SystemRec for SystemMsg {
+    #[inline]
     fn subscription_id(&self) -> u32 {
         self.subscription_id
     }
 
+    #[inline]
     fn raw_schema(&self) -> u16 {
         self.schema
     }
 
+    #[inline]
     fn raw_code(&self) -> u8 {
         self.code
     }
 
+    #[inline]
+    fn msg(&self) -> Result<&str> {
+        c_chars_to_str(&self.msg)
+    }
+}
+
+impl SystemRec for Ref<'_, SystemMsg> {
+    #[inline]
+    fn subscription_id(&self) -> u32 {
+        self.subscription_id
+    }
+
+    #[inline]
+    fn raw_schema(&self) -> u16 {
+        self.schema
+    }
+
+    #[inline]
+    fn raw_code(&self) -> u8 {
+        self.code
+    }
+
+    #[inline]
     fn msg(&self) -> Result<&str> {
         c_chars_to_str(&self.msg)
     }
