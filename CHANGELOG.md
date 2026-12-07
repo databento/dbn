@@ -22,6 +22,8 @@
 - Changed `DbnFsm::process_many_raw()` to work with version 4's header
 - Added `DynField::has_type()` for checking a field's type when it's only known at
   runtime
+- Improved performance of Arrow and Parquet encoding of character fields, such as
+  `action` and `side` (credit: @WelokkDev)
 
 ### Breaking changes
 - Changed `TsSymbolMap` and `PitSymbolMap` to use `u64` instrument IDs to support DBN
