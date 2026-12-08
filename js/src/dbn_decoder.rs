@@ -55,6 +55,7 @@ pub struct WriteResult<'env> {
     pub count: u32,
 }
 
+#[expect(clippy::large_enum_variant)]
 enum State {
     Decoding(Decoding),
     Ended,

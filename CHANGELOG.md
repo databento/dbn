@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.77.0 - Upcoming
+## 0.77.0 - 2026-12-08
 
 ### Enhancements
 - Added `v4::ResolvedRef` and `v4::Ref`, DBN version 4 record references that carry
@@ -14,12 +14,18 @@
   `DbnFsmBuilder::layout_index()` for streams without metadata
 - Added `LayoutIndex::rec_offset()` for resolving a field once across every rtype of a
   record type, for use with `Ref::field_at()`
+- Added `DynField::has_type()` for checking a field's type when it's only known at
+  runtime
 - Changed `LayoutIndex::new()` and `Metadata::layout_index()` to return an error when a
   stream layout lacks a field required by its record type
 - Changed `RecordBuf::set()` and `RecordBuf::from()` to store a copy of a DBN version 4
   record struct whose header describes extension fields as a record without them instead
   of panicking. Added `TryFrom<v4::ResolvedRef>` and `TryFrom<v4::Ref>` for copying a
   record with its extension fields
+- Changed `DbnFsm::process_many_raw()` to work with version 4's header
+- Changed DBN version 4 decoding to return an error for a record whose length isn't a
+  multiple of 8 bytes, and stream layout validation to reject a record layout whose size
+  with extension fields isn't a multiple of 8 bytes
 - Added DBN version 4 support to the C API
   - Added `DbnV4Decoder` for decoding DBN versions 1 to 4 into version 4 records,
     optionally passing through framing records such as record group headers
@@ -36,13 +42,9 @@
   buffer
 - Improved the performance of decoding DBN records with `DbnFsm::process_batch()` and
   the DBN decoders' `decode_ref()`
-- Added `DynFieldAccess::debug_with()` for formatting a DBN version 4 record with every
-  field its stream layout declares, including extension fields
-- Changed `DbnFsm::process_many_raw()` to work with version 4's header
-- Added `DynField::has_type()` for checking a field's type when it's only known at
-  runtime
 - Improved performance of Arrow and Parquet encoding of character fields, such as
   `action` and `side` (credit: @WelokkDev)
+- Upgraded async-compression to 0.4.54
 
 ### Breaking changes
 - Changed `TsSymbolMap` and `PitSymbolMap` to use `u64` instrument IDs to support DBN
@@ -53,9 +55,6 @@
 - Changed `RecordRef::from()` and `RecordRefMut::from()` to panic for a record whose
   header describes more bytes than the record holds
 - Changed `RecordRefMut::from()` to only accept types implementing `HasRType`
-- Changed DBN version 4 decoding to return an error for a record whose length isn't a
-  multiple of 8 bytes, and stream layout validation to reject a record layout whose size
-  with extension fields isn't a multiple of 8 bytes
 - Changed `schema_from_rtype()` in the C API to take a 16-bit `rtype` to support DBN
   version 4
 

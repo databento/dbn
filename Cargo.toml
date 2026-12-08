@@ -12,8 +12,7 @@ resolver = "2"
 [workspace.package]
 authors = ["Databento <support@databento.com>"]
 edition = "2021"
-version = "0.76.0"
-documentation = "https://databento.com/docs"
+version = "0.77.0"
 repository = "https://github.com/databento/dbn"
 license = "Apache-2.0"
 
@@ -21,9 +20,9 @@ license = "Apache-2.0"
 anyhow = "1.0.105"
 arrow = { version = "60", default-features = false }
 csv = "1.4"
-napi = { version = "3.16.2", features = ["napi8"] }
-napi-build = "2.6.0"
-napi-derive = "3.7.1"
+napi = { version = "3.16.3", features = ["napi8"] }
+napi-build = "2.7.0"
+napi-derive = "3.7.2"
 parquet = { version = "60", default-features = false }
 pyo3 = "0.29.3"
 rstest = "0.26.1"
