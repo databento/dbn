@@ -870,6 +870,29 @@ fn test_v4_ts_out_matches_v3<F: Format>(#[case] _format: F) {
 #[rstest]
 #[case::arrow(Arrow)]
 #[cfg_attr(feature = "parquet", case::parquet(Parquet))]
+fn test_nul_and_non_ascii_chars_are_empty<F: Format>(#[case] _format: F) {
+    let mut dbn = Vec::new();
+    let mut encoder = DbnEncoder::new(&mut dbn, &test_metadata()).unwrap();
+    for (i, byte) in [0x80, b'A', 0, 0x01, 0x7F, 0xFF].into_iter().enumerate() {
+        let mut record = make_mbo(i as u32, 100);
+        record.action = byte as c_char;
+        encoder.encode_record(&record).unwrap();
+    }
+    let (v3, v4) = encode_v3_and_v4::<F>(&dbn, false, None);
+    for buf in [v3, v4] {
+        let (_, batch) = F::read(&buf);
+        let action = column::<StringArray>(&batch, "action");
+        assert_eq!(action.null_count(), 0);
+        assert_eq!(
+            action.iter().flatten().collect::<Vec<_>>(),
+            ["", "A", "", "\x01", "\x7F", ""]
+        );
+    }
+}
+
+#[rstest]
+#[case::arrow(Arrow)]
+#[cfg_attr(feature = "parquet", case::parquet(Parquet))]
 fn test_v4_extension_field_columns<F: Format>(#[case] _format: F) {
     let metadata = trades_with_sale_condition::<[Char; 4]>();
     let record = trade_v4_with_sale_condition(&metadata, b"@\0T\t");
@@ -914,6 +937,40 @@ fn test_v4_mixed_rtypes_error<F: Format>(#[case] _format: F) {
         matches!(&res, Err(crate::Error::Encode(msg)) if msg.contains("Mixed rtypes")),
         "{res:?}"
     );
+}
+
+#[rstest]
+#[case::arrow(Arrow)]
+#[cfg_attr(feature = "parquet", case::parquet(Parquet))]
+fn test_v4_typed_record_borrowed_with_extensions_errors<F: Format>(
+    #[case] _format: F,
+    #[values(false, true)] with_sym: bool,
+) {
+    let metadata = trades_with_sale_condition::<[Char; 4]>();
+    let record = trade_v4_with_sale_condition(&metadata, b"@\0T\t");
+    let rec_ref = as_ref(&record);
+    let trade = rec_ref.get::<v4::TradeMsg>().unwrap();
+    let mut buf = Vec::new();
+    let mut encoder = V4EncoderBuilder::<F::File<_>>::new(&mut buf, &metadata)
+        .with_symbol(with_sym)
+        .build()
+        .unwrap();
+
+    let res = if with_sym {
+        encoder.encode_record_with_sym(trade, Some("ESZ6"))
+    } else {
+        encoder.encode_record(trade)
+    };
+    assert!(
+        matches!(&res, Err(crate::Error::Encode(msg)) if msg.contains("RecordRef")),
+        "{res:?}"
+    );
+    if with_sym {
+        encoder.encode_ref_with_sym(rec_ref, Some("ESZ6")).unwrap();
+    } else {
+        encoder.encode_record_ref(rec_ref).unwrap();
+    }
+    encoder.close().unwrap();
 }
 
 #[rstest]

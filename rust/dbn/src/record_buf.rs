@@ -11,7 +11,7 @@
 //! The const-generic parameter `CAP` controls the maximum record size the buffer can
 //! hold. It defaults to [`MAX_RECORD_LEN`], which fits any current DBN record type. The
 //! header type parameter `H` defaults to [`RecordHeader`] for v1-v3 records; v4 records
-//! use [`v4::RecordHeader`](crate::v4::RecordHeader).
+//! use [`v4::RecordHeader`].
 //!
 //! # When to use which type
 //!
@@ -25,7 +25,7 @@ use std::{fmt::Debug, hash, io::IoSlice, mem};
 
 use crate::{
     record::{HasRType, Record, RecordHeader, RecordHeaderKind},
-    rtype_dispatch, RType, RecordMut, RecordRef, RecordRefMut, MAX_RECORD_LEN,
+    rtype_dispatch, v4, RType, RecordMut, RecordRef, RecordRefMut, MAX_RECORD_LEN,
 };
 
 /// An owned buffer that holds a DBN record of a dynamic type.
@@ -129,6 +129,11 @@ impl<const CAP: usize, H: RecordHeaderKind> RecordBuf<CAP, H> {
 
     /// Copies the given record into the buffer, replacing any previous contents.
     ///
+    /// The buffer receives only `T`'s own bytes, so its header length becomes
+    /// `size_of::<T>()`. A copy of a DBN version 4 base struct whose header describes
+    /// extensions becomes a base-only record. To keep the extensions, copy from a
+    /// [`v4::ResolvedRef`], [`v4::Ref`] or [`RecordRef`] with [`TryFrom`].
+    ///
     /// # Examples
     /// ```
     /// use dbn::{MboMsg, RecordBuf, TradeMsg};
@@ -151,17 +156,14 @@ impl<const CAP: usize, H: RecordHeaderKind> RecordBuf<CAP, H> {
                 "record size exceeds buffer capacity",
             );
         }
-        let size = other.record_size();
-        debug_assert!(
-            size <= CAP,
-            "record_size ({size}) exceeds buffer capacity ({CAP})"
-        );
-        // SAFETY: the compile-time assert guarantees `size_of::<T>() <= CAP`. A
-        // well-formed record satisfies `record_size() <= size_of::<T>()`, giving
-        // `size <= CAP`. Accessing the union `buf` field requires unsafe.
+        let bytes = other.as_ref();
+        // SAFETY: `bytes` is `T`'s own bytes and the compile-time assert guarantees
+        // `size_of::<T>() <= CAP`, so the buffer holds the whole copy its header
+        // describes.
         unsafe {
-            self.0.buf[..size].copy_from_slice(other.as_ref());
-            self.0.buf[size..].fill(0);
+            self.0.buf[..bytes.len()].copy_from_slice(bytes);
+            self.0.buf[bytes.len()..].fill(0);
+            self.0.hd.rewrite_record_size(bytes.len());
         }
     }
 
@@ -473,17 +475,12 @@ where
     T: HasRType,
 {
     /// Creates a `RecordBuf` by copying the record into the buffer. The record type `T`
-    /// must fit within `CAP`; this is enforced at compile time.
+    /// must fit within `CAP`; this is enforced at compile time. Like
+    /// [`set()`](RecordBuf::set), the buffer's header length becomes `size_of::<T>()`.
     fn from(value: T) -> Self {
-        const {
-            assert!(
-                mem::size_of::<T>() <= CAP,
-                "record size exceeds buffer capacity"
-            )
-        };
-        let mut buf = [0u8; CAP];
-        buf[..value.record_size()].copy_from_slice(value.as_ref());
-        Self(Repr { buf })
+        let mut buf = Self(Repr { buf: [0u8; CAP] });
+        buf.set(value);
+        buf
     }
 }
 
@@ -568,6 +565,32 @@ impl<const CAP: usize, H: RecordHeaderKind> TryFrom<RecordRef<'_, H>> for Record
     }
 }
 
+impl<const CAP: usize> TryFrom<v4::ResolvedRef<'_>> for RecordBuf<CAP, v4::RecordHeader> {
+    type Error = crate::Error;
+
+    /// Creates a `RecordBuf` by copying the whole record, extensions included.
+    ///
+    /// # Errors
+    /// Returns an error if the record is too large for the buffer's capacity.
+    #[inline]
+    fn try_from(rec: v4::ResolvedRef<'_>) -> Result<Self, Self::Error> {
+        Self::try_from(v4::RecordRef::from(rec))
+    }
+}
+
+impl<const CAP: usize, T> TryFrom<v4::Ref<'_, T>> for RecordBuf<CAP, v4::RecordHeader> {
+    type Error = crate::Error;
+
+    /// Creates a `RecordBuf` by copying the whole record, extensions included.
+    ///
+    /// # Errors
+    /// Returns an error if the record is too large for the buffer's capacity.
+    #[inline]
+    fn try_from(rec: v4::Ref<'_, T>) -> Result<Self, Self::Error> {
+        Self::try_from(v4::RecordRef::from(rec))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::{ffi::c_char, io::IoSlice};
@@ -576,9 +599,14 @@ mod tests {
 
     use crate::{
         enums::rtype,
-        test_utils::{mbo_v4, trade_v4},
-        v1, v3, FlagSet, MboMsg, RecordHeader, RecordHeaderMut, RecordRef, RecordRefEnum,
-        RecordRefMut, TradeMsg, MAX_RECORD_LEN,
+        layout::LayoutIndex,
+        test_utils::{
+            as_ref, mbo_v4, trade_v4, trade_v4_with_sale_condition, trades_with_sale_condition,
+        },
+        v1, v3,
+        v4::{layouts::default_layout, types::Char},
+        FlagSet, MboMsg, RecordHeader, RecordHeaderMut, RecordRef, RecordRefEnum, RecordRefMut,
+        TradeMsg, MAX_RECORD_LEN,
     };
 
     use super::*;
@@ -805,6 +833,94 @@ mod tests {
         buf.raw_buf_mut()[0] = u8::MAX;
         assert!(buf.record_size() > MAX_RECORD_LEN);
         assert!(buf.as_ref().len() <= MAX_RECORD_LEN);
+    }
+
+    fn trade_with_sale_condition() -> (LayoutIndex, Vec<u64>) {
+        let metadata = trades_with_sale_condition::<Char>();
+        let index = LayoutIndex::new(metadata.layout.as_ref().unwrap(), default_layout()).unwrap();
+        (index, trade_v4_with_sale_condition(&metadata, b"@"))
+    }
+
+    #[rstest]
+    fn v4_copied_base_becomes_base_only(#[values(false, true)] is_set: bool) {
+        let (_, trade) = trade_with_sale_condition();
+        let rec = as_ref(&trade);
+        #[allow(clippy::clone_on_copy)]
+        let base = rec.get::<crate::v4::TradeMsg>().unwrap().clone();
+        assert!(base.record_size() > mem::size_of::<crate::v4::TradeMsg>());
+        #[allow(clippy::clone_on_copy)]
+        let mut expected = base.clone();
+        // SAFETY: `expected` holds the whole base
+        unsafe {
+            expected
+                .hd
+                .set_record_size(mem::size_of::<crate::v4::TradeMsg>())
+        };
+
+        let buf: crate::v4::RecordBuf = if is_set {
+            let mut buf = crate::v4::RecordBuf::from(mbo_v4());
+            buf.set(base);
+            buf
+        } else {
+            RecordBuf::from(base)
+        };
+        assert_eq!(
+            buf.record_size(),
+            mem::size_of::<crate::v4::TradeMsg>(),
+            "header length rewritten to the base"
+        );
+        assert_eq!(buf.as_ref(), expected.as_ref());
+    }
+
+    #[test]
+    fn v4_rec_copy_keeps_extensions() {
+        let (index, trade) = trade_with_sale_condition();
+        let resolved = index.resolve(as_ref(&trade)).unwrap();
+        let rec = resolved.try_get::<crate::v4::TradeMsg>().unwrap();
+
+        let from_rec: crate::v4::RecordBuf = RecordBuf::try_from(rec).unwrap();
+        let from_resolved: crate::v4::RecordBuf = RecordBuf::try_from(resolved).unwrap();
+        assert_eq!(from_rec.as_ref(), rec.as_ref());
+        assert_eq!(from_resolved.as_ref(), rec.as_ref());
+        assert_eq!(
+            from_rec.record_size(),
+            usize::from(
+                index
+                    .record(crate::v4::rtype::MBP_0)
+                    .unwrap()
+                    .record_len()
+                    .unwrap()
+                    .get()
+            )
+        );
+        assert_eq!(
+            from_rec.as_ref()[mem::size_of::<crate::v4::TradeMsg>()],
+            b'@',
+            "sale_condition extension kept"
+        );
+    }
+
+    #[test]
+    fn v4_rec_copy_beyond_capacity_errors() {
+        let (index, trade) = trade_with_sale_condition();
+        let rec = index.resolve(as_ref(&trade)).unwrap();
+        assert!(
+            crate::v4::RecordBuf::<{ mem::size_of::<crate::v4::TradeMsg>() }>::try_from(rec)
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn v1_v3_copy_unchanged() {
+        let def = v3::InstrumentDefMsg::default();
+        let expected = def.as_ref().to_vec();
+        let from_def: Buf = RecordBuf::from(def);
+        assert_eq!(from_def.as_ref(), expected);
+
+        let mut buf: Buf = from_def;
+        buf.set(SOURCE_RECORD);
+        assert_eq!(buf.as_ref(), SOURCE_RECORD.as_ref());
+        assert_eq!(buf.record_size(), mem::size_of::<MboMsg>());
     }
 
     #[rstest]

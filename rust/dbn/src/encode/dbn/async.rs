@@ -169,7 +169,7 @@ where
     ///
     /// # Errors
     /// This function returns an error if it's unable to write to the underlying
-    /// writer.
+    /// writer or `record`'s header describes a record of a different size.
     ///
     /// # Cancel safety
     /// This method is not cancellation safe. If this method is used in a
@@ -177,7 +177,11 @@ where
     /// record may have been partially written, but future calls will begin writing the
     /// encoded record from the beginning.
     pub async fn encode<R: DbnEncodable>(&mut self, record: &R) -> Result<()> {
-        match self.writer.write_all(record.as_ref()).await {
+        match self
+            .writer
+            .write_all(crate::encode::record_bytes(record)?)
+            .await
+        {
             Ok(()) => Ok(()),
             Err(e) => Err(Error::io(e, format!("serializing {record:?}"))),
         }
@@ -261,6 +265,9 @@ where
     }
 
     async fn encode_records<R: DbnEncodable>(&mut self, records: &[R]) -> Result<()> {
+        for record in records {
+            crate::encode::record_bytes(record)?;
+        }
         // SAFETY: DBN records have no implicit padding and are POD structs
         let slice = unsafe {
             std::slice::from_raw_parts::<u8>(records.as_ptr() as *const u8, size_of_val(records))

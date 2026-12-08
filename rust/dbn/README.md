@@ -6,7 +6,7 @@
 [![Current Crates.io Version](https://img.shields.io/crates/v/dbn.svg)](https://crates.io/crates/dbn)
 
 The official crate for working with Databento Binary Encoding (DBN).
-For more information about DBN, read our [introduction to DBN](https://databento.com/docs/standards-and-conventions/databento-binary-encoding).
+For more information about DBN, read our [introduction to DBN](https://databento.com/docs/conventions/databento-binary-encoding).
 
 Check out the [databento crate](https://crates.io/crates/databento) for the official Databento Rust client.
 
@@ -22,20 +22,20 @@ cargo add dbn
 To read a DBN file with MBO data and print each row:
 ```rust
 use dbn::{
-    decode::dbn::Decoder,
+    decode::{dbn::Decoder, DecodeStream},
     record::MboMsg,
 };
-use streaming_iterator::StreamingIterator;
+use fallible_streaming_iterator::FallibleStreamingIterator;
 
-let mut dbn_stream = Decoder::from_zstd_file("20201228.dbn.zst")?.decode_stream::<MboMsg>()?;
-while let Some(mbo_msg) = dbn_stream.next() {
+let mut dbn_stream = Decoder::from_zstd_file("20201228.dbn.zst")?.decode_stream::<MboMsg>();
+while let Some(mbo_msg) = dbn_stream.next()? {
     println!("{mbo_msg:?}");
 }
 ```
 
 ## Documentation
 
-See [the docs](https://docs.rs/dbn) for more detailed usage.
+See [the docs](https://docs.rs/dbn/latest/dbn/) for more detailed usage.
 
 ## License
 

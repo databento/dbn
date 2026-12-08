@@ -172,7 +172,8 @@ impl<B: ColumnarWriter> ColumnarEncoder<B> {
     /// Encodes a single record.
     ///
     /// # Errors
-    /// This function returns an error if the encoder was built
+    /// This function returns an error if `record`'s header describes a record of a
+    /// different size, the encoder was built
     /// [`with_symbol(true)`](ColumnarEncoderBuilder::with_symbol), the record's rtype
     /// differs from the schema's, the record is shorter than its layout, or it fails to
     /// write to the underlying writer.
@@ -180,6 +181,7 @@ impl<B: ColumnarWriter> ColumnarEncoder<B> {
     where
         R: HasRType<Header = v4::RecordHeader>,
     {
+        crate::encode::record_bytes(record)?;
         self.encode_record_ref(RecordRef::from(record))
     }
 
@@ -198,7 +200,8 @@ impl<B: ColumnarWriter> ColumnarEncoder<B> {
     /// Encodes a single record along with the record's text symbol.
     ///
     /// # Errors
-    /// This function returns an error if the encoder wasn't built
+    /// This function returns an error if `record`'s header describes a record of a
+    /// different size, the encoder wasn't built
     /// [`with_symbol(true)`](ColumnarEncoderBuilder::with_symbol), the record's rtype
     /// differs from the schema's, the record is shorter than its layout, or it fails to
     /// write to the underlying writer.
@@ -206,6 +209,7 @@ impl<B: ColumnarWriter> ColumnarEncoder<B> {
     where
         R: HasRType<Header = v4::RecordHeader>,
     {
+        crate::encode::record_bytes(record)?;
         self.encode_ref_with_sym(RecordRef::from(record), symbol)
     }
 

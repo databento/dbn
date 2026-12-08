@@ -5,7 +5,8 @@
 //!
 //! # Examples
 //! Records whose layout matches a compiled struct cast to it, and any field the stream
-//! declares reads through its [`LayoutIndex`]:
+//! declares reads through the [`RecordIndex`] a
+//! [`ResolvedRef`](crate::v4::ResolvedRef) carries:
 //!
 //! ```
 //! use dbn::{
@@ -14,7 +15,6 @@
 //!         DbnMetadata,
 //!     },
 //!     encode::dbn::v4::Encoder,
-//!     layout::DynFieldAccess,
 //!     v4::{self, fields, layouts::default_layout, TradeMsg},
 //!     Dataset, Metadata, SType, Schema,
 //! };
@@ -38,28 +38,28 @@
 //!
 //! let fsm = DbnFsm::builder().header::<v4::RecordHeader>().build()?;
 //! let mut decoder = Decoder::with_fsm(encoded.as_slice(), fsm)?;
-//! let index = decoder.metadata().layout_index().unwrap();
-//! let rec = decoder.decode_ref()?.unwrap();
+//! let rec = decoder.decode_resolved()?.unwrap();
 //!
 //! assert_eq!(rec.try_get::<TradeMsg>()?.size, 7);
-//! assert_eq!(rec.field(&index, fields::PRICE).unwrap().raw, trade.price);
+//! assert_eq!(rec.field(fields::PRICE).unwrap().raw, trade.price);
 //! // This stream's trades declare no `sale_condition`
-//! assert!(rec.field(&index, fields::SALE_CONDITION).is_none());
+//! assert!(rec.field(fields::SALE_CONDITION).is_none());
 //! # Ok::<_, dbn::Error>(())
 //! ```
 
-use std::{collections::BTreeMap, marker::PhantomData};
+use std::{collections::BTreeMap, fmt, marker::PhantomData};
 
 use crate::{
     v4::{
         fields::{self, DecodeField, Field, FieldType},
         types::CStr,
     },
-    Record, Schema,
+    Schema,
 };
 
 mod builders;
 mod compare;
+pub(crate) mod debug;
 mod hash;
 mod index;
 mod merge;
@@ -69,7 +69,8 @@ mod validate;
 pub mod wire;
 
 pub use builders::{RecordLayoutBuilder, StreamLayoutBuilder, StructLayoutBuilder};
-pub use index::LayoutIndex;
+pub(crate) use index::StreamDefs;
+pub use index::{LayoutIndex, RecordIndex};
 pub(crate) use upgrade::{upgrade_layout, Upgrader};
 #[cfg(test)]
 pub(crate) use validate::validate;
@@ -210,6 +211,18 @@ impl FieldDef {
     pub const fn has_label_def(&self) -> bool {
         self.def_index != Self::UNDEF_LABEL_DEF
     }
+
+    #[inline]
+    pub(crate) fn fits<T: FieldType>(&self) -> bool {
+        self.type_id == T::TYPE_ID
+            && self.is_array() == T::ARRAY_WIRE_SIZE.is_some()
+            && T::ARRAY_WIRE_SIZE.is_none_or(|size| size == self.size)
+    }
+
+    #[inline]
+    pub(crate) fn read<'a, T: DecodeField>(&self, record: &'a [u8]) -> Option<T::Value<'a>> {
+        T::decode(window(record, self.offset, self.size)?, self.scale)
+    }
 }
 
 /// The layout description of a struct within one or more record types.
@@ -257,7 +270,7 @@ pub struct LabelDef {
 /// let mut custom = sb.record(RTYPE_CUSTOM_TRADES, Schema::Trades as u16, "CustomTradeMsg");
 /// custom.field(fields::PRICE, "price");
 /// custom.finish();
-/// let index = LayoutIndex::new(&sb.build()?, default_layout());
+/// let index = LayoutIndex::new(&sb.build()?, default_layout())?;
 ///
 /// // Extension fields leave the base, and with it the cast, unchanged
 /// assert_eq!(index.verdict(rtype::MBP_0), Some(Verdict::Compiled));
@@ -268,12 +281,13 @@ pub struct LabelDef {
 /// # Ok::<_, dbn::Error>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[repr(u8)]
 pub enum Verdict {
     /// A compiled struct describes every base field, so records can be cast to it.
     /// Fields the compiled struct doesn't name require dynamic access.
-    Compiled,
+    Compiled = 0,
     /// No compiled struct matches, so every field needs dynamic access.
-    Dynamic,
+    Dynamic = 1,
 }
 
 /// Similar to a pointer-to-member in C++. Contains the offset to a field in a specific
@@ -290,9 +304,24 @@ pub struct FieldOffset<T> {
     _marker: PhantomData<T>,
 }
 
+/// The offset of a field in every rtype of record type `R`, resolved by
+/// [`LayoutIndex::rec_offset()`] and read with
+/// [`Ref::field_at()`](crate::v4::Ref::field_at). Only a [`Ref`](crate::v4::Ref) of `R`
+/// accepts it.
+///
+/// # Correctness
+/// Like a [`FieldOffset`], an offset is specific to the stream it was resolved from.
+/// [`Ref::field_at()`](crate::v4::Ref::field_at) checks it against the record's own
+/// [`RecordIndex`] and returns `None` on a mismatch.
+pub struct RecOffset<R, T> {
+    def: FieldDef,
+    stream_id: u64,
+    _marker: PhantomData<fn() -> (R, T)>,
+}
+
 /// An untyped handle to a field resolved from a [`LayoutIndex`] by name or ID, for
 /// reading fields without a compiled type, e.g. with
-/// [`enum_at`](DynFieldAccess::enum_at).
+/// [`ResolvedRef::enum_at()`](crate::v4::ResolvedRef::enum_at).
 ///
 /// # Correctness
 /// Like a [`FieldOffset`], a handle is specific to the stream it was resolved from.
@@ -315,12 +344,42 @@ impl<'a> DynField<'a> {
         self.label_def
     }
 
-    fn bytes<'r>(&self, record: &'r [u8], rtype: u16) -> Option<&'r [u8]> {
-        if rtype != self.rtype || self.def.is_array() {
+    /// Returns `true` if the field has the type described by `type_id`, its size in
+    /// bytes if it's an array or `None` otherwise, and for an enum or bit set, the name
+    /// of its labels.
+    pub fn has_type(
+        &self,
+        type_id: u8,
+        array_wire_size: Option<u16>,
+        label_name: Option<&str>,
+    ) -> bool {
+        self.def.type_id == type_id
+            && self.def.is_array() == array_wire_size.is_some()
+            && array_wire_size.is_none_or(|size| size == self.def.size)
+            && label_name.is_none_or(|name| self.label_def.is_none_or(|ld| ld.name == name))
+    }
+
+    pub(crate) fn enum_in(&self, index: &RecordIndex, record: &[u8]) -> Option<EnumValue<'a>> {
+        let bytes = self.bytes(index, record)?;
+        Some(EnumValue {
+            raw: decode_enum(self.def.type_id, bytes)?,
+            label_def: self.label_def,
+        })
+    }
+
+    pub(crate) fn bit_set_in(&self, index: &RecordIndex, record: &[u8]) -> Option<BitSetValue<'a>> {
+        let bytes = self.bytes(index, record)?;
+        Some(BitSetValue {
+            raw: decode_bit_set(self.def.type_id, bytes)?,
+            label_def: self.label_def,
+        })
+    }
+
+    fn bytes<'r>(&self, index: &RecordIndex, record: &'r [u8]) -> Option<&'r [u8]> {
+        if self.rtype != index.rtype() || self.def.is_array() || !index.declares_def(&self.def) {
             return None;
         }
-        let start = usize::from(self.def.offset);
-        record.get(start..start + usize::from(self.def.size))
+        window(record, self.def.offset, self.def.size)
     }
 }
 
@@ -364,7 +423,7 @@ impl<'a> BitSetValue<'a> {
 
     /// Returns the labels of the set bits in ascending bit order. Set bits without a
     /// label are skipped.
-    pub fn labels(&self) -> impl Iterator<Item = &'a str> {
+    pub fn labels(&self) -> impl DoubleEndedIterator<Item = &'a str> {
         let raw = self.raw;
         self.label_def
             .into_iter()
@@ -391,15 +450,13 @@ impl StreamLayout {
 }
 
 impl<T: FieldType> FieldOffset<T> {
-    pub(crate) fn from_def(rtype: u16, def: FieldDef) -> Option<Self> {
-        (def.type_id == T::TYPE_ID
-            && def.is_array() == T::ARRAY_WIRE_SIZE.is_some()
-            && T::ARRAY_WIRE_SIZE.is_none_or(|size| size == def.size))
-        .then_some(Self {
+    pub(crate) fn from_def(rtype: u16, def: FieldDef) -> Self {
+        debug_assert!(def.fits::<T>());
+        Self {
             rtype,
             def,
             _marker: PhantomData,
-        })
+        }
     }
 }
 
@@ -437,96 +494,79 @@ impl<T: DecodeField> FieldOffset<T> {
         if rtype != self.rtype {
             return None;
         }
-        T::decode(
-            window(bytes, self.def.offset, self.def.size)?,
-            self.def.scale,
-        )
+        self.def.read::<T>(bytes)
     }
 }
 
-/// Layout-driven dynamic field access for a v4 record holder:
-/// [`RecordRef`](crate::RecordRef), [`RecordBuf`](crate::RecordBuf), and concrete
-/// records like [`MboMsg`](crate::v4::MboMsg).
-///
-/// # Correctness
-/// Threading an `index` that does not describe this record's stream is a correctness
-/// not a soundness issue. Reads are bounds-checked against the record's own
-/// length, so a mismatched index returns a wrong value or `None`, not an
-/// out-of-bounds read.
-//
-// Implementation:
-// A record carries no layout, so the
-// stream's [`LayoutIndex`] is threaded in and the record's own rtype selects its
-// fields. Scalar fields return an owned value; borrowed field types (string,
-// array, struct) return a reference tied to `&self`.
-pub trait DynFieldAccess: Record<Header = crate::v4::RecordHeader> {
-    /// Reads `field` via `index`. `None` if the field is absent for the record's
-    /// rtype, typed differently than `T`, or beyond the record's length.
-    fn field<T: DecodeField>(&self, index: &LayoutIndex, field: Field<T>) -> Option<T::Value<'_>> {
-        self.field_at(index.offset_of(self.raw_rtype(), field)?)
-    }
-
-    /// Reads a field from a [`FieldOffset`] resolved once against the index, skipping
-    /// the per-call lookup. `None` if the offset was resolved for a different rtype or
-    /// the record is too short.
-    fn field_at<T: DecodeField>(&self, offset: FieldOffset<T>) -> Option<T::Value<'_>> {
-        offset.decode(self.as_ref(), self.raw_rtype())
-    }
-
-    /// Reads an enum `field` of any width. `None` if `field` was resolved for a
-    /// different rtype, isn't an enum, or is beyond the record's length.
-    ///
-    /// # Examples
-    /// ```
-    /// use dbn::{
-    ///     layout::{DynFieldAccess, LayoutIndex},
-    ///     v4::{layouts::default_layout, rtype, MboMsg},
-    ///     Side,
-    /// };
-    ///
-    /// let index = LayoutIndex::new(default_layout(), default_layout());
-    /// let side = index.field_by_name(rtype::MBO, "side").unwrap();
-    /// let mbo = MboMsg {
-    ///     side: Side::Ask as std::ffi::c_char,
-    ///     ..Default::default()
-    /// };
-    ///
-    /// let value = mbo.enum_at(&side).unwrap();
-    /// assert_eq!(value.enum_name(), Some("Side"));
-    /// assert_eq!(value.label(), Some("ASK"));
-    /// ```
-    fn enum_at<'a>(&self, field: &DynField<'a>) -> Option<EnumValue<'a>> {
-        let bytes = field.bytes(self.as_ref(), self.raw_rtype())?;
-        let raw = match field.def.type_id {
-            fields::ENUM_CHAR_ID | fields::ENUM_8_ID => u16::from(u8::decode(bytes, 0)?),
-            fields::ENUM_16_ID => u16::decode(bytes, 0)?,
-            _ => return None,
-        };
-        Some(EnumValue {
-            raw,
-            label_def: field.label_def,
-        })
-    }
-
-    /// Reads a bit set `field` of any width. `None` if `field` was resolved for a
-    /// different rtype, isn't a bit set, or is beyond the record's length.
-    fn bit_set_at<'a>(&self, field: &DynField<'a>) -> Option<BitSetValue<'a>> {
-        let bytes = field.bytes(self.as_ref(), self.raw_rtype())?;
-        let raw = match field.def.type_id {
-            fields::BIT_SET_8_ID => u64::from(u8::decode(bytes, 0)?),
-            fields::BIT_SET_16_ID => u64::from(u16::decode(bytes, 0)?),
-            fields::BIT_SET_32_ID => u64::from(u32::decode(bytes, 0)?),
-            fields::BIT_SET_64_ID => u64::decode(bytes, 0)?,
-            _ => return None,
-        };
-        Some(BitSetValue {
-            raw,
-            label_def: field.label_def,
-        })
+impl<T: DecodeField> FieldOffset<T> {
+    #[inline]
+    pub(crate) fn read<'a>(&self, index: &RecordIndex, bytes: &'a [u8]) -> Option<T::Value<'a>> {
+        if !index.declares_def(&self.def) {
+            return None;
+        }
+        self.decode(bytes, index.rtype())
     }
 }
 
-impl<R: Record<Header = crate::v4::RecordHeader>> DynFieldAccess for R {}
+impl<R, T> RecOffset<R, T> {
+    pub(crate) fn new(def: FieldDef, stream_id: u64) -> Self {
+        Self {
+            def,
+            stream_id,
+            _marker: PhantomData,
+        }
+    }
+
+    /// Returns the byte offset of the field.
+    pub fn offset(&self) -> u16 {
+        self.def.offset
+    }
+
+    /// Returns the size of the field.
+    pub fn size(&self) -> u16 {
+        self.def.size
+    }
+
+    /// Returns `true` if the field is an extension field.
+    pub fn is_extension(&self) -> bool {
+        self.def.is_extension()
+    }
+}
+
+impl<R, T: DecodeField> RecOffset<R, T> {
+    #[inline]
+    pub(crate) fn read<'a>(&self, index: &RecordIndex, bytes: &'a [u8]) -> Option<T::Value<'a>> {
+        if index.stream_id() != self.stream_id && !index.declares_def(&self.def) {
+            return None;
+        }
+        self.def.read::<T>(bytes)
+    }
+}
+
+impl<R, T> Clone for RecOffset<R, T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<R, T> Copy for RecOffset<R, T> {}
+
+impl<R, T> PartialEq for RecOffset<R, T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.def == other.def
+    }
+}
+
+impl<R, T> Eq for RecOffset<R, T> {}
+
+impl<R, T> fmt::Debug for RecOffset<R, T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("RecOffset")
+            .field("record", &std::any::type_name::<R>())
+            .field("def", &self.def)
+            .finish()
+    }
+}
 
 impl StructLayout {
     pub(crate) fn align(&self) -> u16 {
@@ -541,6 +581,46 @@ impl StructLayout {
 pub(crate) fn window(bytes: &[u8], offset: u16, size: u16) -> Option<&[u8]> {
     let start = offset as usize;
     bytes.get(start..start + size as usize)
+}
+
+/// The named, non-padding fields of a record or struct layout.
+pub(crate) fn display_fields<'a>(
+    defs: &'a [FieldDef],
+    names: &'a [String],
+) -> impl Iterator<Item = (&'a FieldDef, &'a str)> {
+    defs.iter()
+        .zip(names)
+        .filter(|(def, name)| !def.is_padding() && !name.is_empty())
+        .map(|(def, name)| (def, name.as_str()))
+}
+
+/// The width of one element of `def`, where `nested` is its struct layout if it's a
+/// `Struct`. `None` for a zero width.
+pub(crate) fn elem_size(def: &FieldDef, nested: Option<&StructLayout>) -> Option<u16> {
+    let size = match nested {
+        Some(sd) => sd.size,
+        // Strings have no fixed width
+        None => fields::scalar_size(def.type_id).unwrap_or(def.size),
+    };
+    (size != 0).then_some(size)
+}
+
+fn decode_enum(type_id: u8, bytes: &[u8]) -> Option<u16> {
+    match type_id {
+        fields::ENUM_CHAR_ID | fields::ENUM_8_ID => u8::decode(bytes, 0).map(u16::from),
+        fields::ENUM_16_ID => u16::decode(bytes, 0),
+        _ => None,
+    }
+}
+
+fn decode_bit_set(type_id: u8, bytes: &[u8]) -> Option<u64> {
+    match type_id {
+        fields::BIT_SET_8_ID => u8::decode(bytes, 0).map(u64::from),
+        fields::BIT_SET_16_ID => u16::decode(bytes, 0).map(u64::from),
+        fields::BIT_SET_32_ID => u32::decode(bytes, 0).map(u64::from),
+        fields::BIT_SET_64_ID => u64::decode(bytes, 0),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
@@ -559,7 +639,7 @@ mod tests {
             types::{CStr, Char, Decimal, OpenEnum},
             MboMsg, RecordHeader, StatMsg, TradeMsg,
         },
-        Action, FlagSet, RecordHeaderMut, RecordMut, Side, StatType, StatUpdateAction,
+        Action, FlagSet, Record, RecordHeaderMut, RecordMut, Side, StatType, StatUpdateAction,
     };
 
     pub(super) fn mbo_layout() -> StreamLayout {
@@ -569,7 +649,7 @@ mod tests {
     }
 
     fn mbo_index() -> LayoutIndex {
-        LayoutIndex::new(&mbo_layout(), default_layout())
+        LayoutIndex::new(&mbo_layout(), default_layout()).unwrap()
     }
 
     pub(super) fn trades_layout() -> StreamLayout {
@@ -578,7 +658,7 @@ mod tests {
         sb.build().unwrap()
     }
 
-    fn sample_mbo() -> MboMsg {
+    pub(super) fn sample_mbo() -> MboMsg {
         MboMsg {
             hd: RecordHeader::new::<MboMsg>(rtype::MBO, 1, 555, 111),
             order_id: 42,
@@ -629,40 +709,34 @@ mod tests {
     fn mbo_round_trips_through_field_table() {
         let index = mbo_index();
         let mbo = sample_mbo();
-        let rec = crate::RecordRef::from(&mbo);
+        let rec = index.resolve(crate::RecordRef::from(&mbo)).unwrap();
 
-        assert_eq!(rec.field(&index, fields::ORDER_ID), Some(42u64));
+        assert_eq!(rec.field(fields::ORDER_ID), Some(42u64));
         assert_eq!(
-            rec.field(&index, fields::PRICE),
+            rec.field(fields::PRICE),
             Some(Decimal {
                 raw: 123_000_000_000,
                 scale: -9,
             })
         );
-        assert_eq!(rec.field(&index, fields::SIZE), Some(7u32));
-        assert_eq!(rec.field(&index, fields::CHANNEL_ID), Some(3u8));
-        assert_eq!(
-            rec.field(&index, fields::FLAGS).map(|f| f.raw()),
-            Some(0b1010)
-        );
-        assert_eq!(rec.field(&index, fields::TS_RECV), Some(222));
-        assert_eq!(rec.field(&index, fields::SEQUENCE), Some(88u32));
-        assert_eq!(rec.field(&index, fields::TS_IN_DELTA), Some(9i32));
-        assert!(rec.field(&index, fields::DEPTH).is_none());
+        assert_eq!(rec.field(fields::SIZE), Some(7u32));
+        assert_eq!(rec.field(fields::CHANNEL_ID), Some(3u8));
+        assert_eq!(rec.field(fields::FLAGS).map(|f| f.raw()), Some(0b1010));
+        assert_eq!(rec.field(fields::TS_RECV), Some(222));
+        assert_eq!(rec.field(fields::SEQUENCE), Some(88u32));
+        assert_eq!(rec.field(fields::TS_IN_DELTA), Some(9i32));
+        assert!(rec.field(fields::DEPTH).is_none());
         // OpenEnum: raw byte preserved, and it resolves to the known variant.
-        let action = rec.field(&index, fields::ACTION).unwrap();
+        let action = rec.field(fields::ACTION).unwrap();
         assert_eq!(action.get().unwrap(), Action::Add);
-        assert_eq!(
-            rec.field(&index, fields::SIDE).unwrap().get().unwrap(),
-            Side::Bid
-        );
+        assert_eq!(rec.field(fields::SIDE).unwrap().get().unwrap(), Side::Bid);
     }
 
     #[test]
     fn field_at_matches_field_and_guards_rtype() {
         let index = mbo_index();
         let mbo = sample_mbo();
-        let rec = crate::RecordRef::from(&mbo);
+        let rec = index.resolve(crate::RecordRef::from(&mbo)).unwrap();
 
         let off = index.offset_of(rtype::MBO, fields::ORDER_ID).unwrap();
         assert_eq!(rec.field_at(off), Some(42u64));
@@ -683,7 +757,7 @@ mod tests {
             r.field(sale_condition::<[Char; 4]>(), "sale_condition");
             r.finish();
         }
-        let index = LayoutIndex::new(&sb.build().unwrap(), default_layout());
+        let index = LayoutIndex::new(&sb.build().unwrap(), default_layout()).unwrap();
 
         assert!(index
             .offset_of(rtype::MBP_0, sale_condition::<[Char; 4]>())
@@ -704,7 +778,7 @@ mod tests {
             r.str_field(Field::<CStr>::new(30), "symbol", 8);
             r.finish();
         }
-        let index = LayoutIndex::new(&sb.build().unwrap(), default_layout());
+        let index = LayoutIndex::new(&sb.build().unwrap(), default_layout()).unwrap();
 
         #[repr(C, align(8))]
         struct Aligned([u8; 32]);
@@ -713,8 +787,9 @@ mod tests {
         buf.0[2..4].copy_from_slice(&rtype::MBP_1.to_le_bytes());
         buf.0[24..26].copy_from_slice(b"ES");
 
-        let rec = unsafe { v4::RecordRef::new(&buf.0) };
-        assert_eq!(rec.field(&index, Field::<CStr>::new(30)), Some("ES"));
+        // SAFETY: `buf` is aligned and holds a complete record
+        let rec = unsafe { v4::ResolvedRef::new(&buf.0, &index) }.unwrap();
+        assert_eq!(rec.field(Field::<CStr>::new(30)), Some("ES"));
     }
 
     #[test]
@@ -737,7 +812,7 @@ mod tests {
         sb.build().unwrap()
     }
 
-    fn trades_with_ts_out() -> StreamLayout {
+    pub(super) fn trades_with_ts_out() -> StreamLayout {
         trades_with_ext(|r| {
             r.field(fields::TS_OUT, "ts_out");
         })
@@ -759,7 +834,7 @@ mod tests {
         Field::new(fields::SALE_CONDITION.id())
     }
 
-    fn sample_trade() -> v4::TradeMsg {
+    pub(super) fn sample_trade() -> v4::TradeMsg {
         v4::TradeMsg {
             hd: RecordHeader::new::<v4::TradeMsg>(rtype::MBP_0, 1, 555, 111),
             price: 123_000_000_000,
@@ -774,7 +849,7 @@ mod tests {
         }
     }
 
-    fn trade_with_ext<const TOTAL: usize>(ext: &[u8]) -> v4::RecordBuf<TOTAL> {
+    pub(super) fn trade_with_ext<const TOTAL: usize>(ext: &[u8]) -> v4::RecordBuf<TOTAL> {
         let mut buf = v4::RecordBuf::<TOTAL>::from(sample_trade());
         buf.raw_buf_mut()[size_of::<v4::TradeMsg>()..][..ext.len()].copy_from_slice(ext);
         // SAFETY: the buffer holds `TOTAL` bytes
@@ -807,7 +882,7 @@ mod tests {
         #[case] stream: StreamLayout,
         #[case] expected: Verdict,
     ) {
-        let index = LayoutIndex::new(&stream, default_layout());
+        let index = LayoutIndex::new(&stream, default_layout()).unwrap();
         assert_eq!(index.verdict(rtype::MBP_0), Some(expected));
     }
 
@@ -823,7 +898,7 @@ mod tests {
             .finish();
         let stream = sb.build().unwrap();
         validate::check_compiled_rtypes(&stream).unwrap();
-        let index = LayoutIndex::new(&stream, default_layout());
+        let index = LayoutIndex::new(&stream, default_layout()).unwrap();
         assert_eq!(
             index.verdict(rtype::INSTRUMENT_DEF),
             Some(Verdict::Compiled)
@@ -843,7 +918,7 @@ mod tests {
             r.field(fields::PRICE, "price");
             r.finish();
         }
-        let index = LayoutIndex::new(&sb.build().unwrap(), default_layout());
+        let index = LayoutIndex::new(&sb.build().unwrap(), default_layout()).unwrap();
         assert_eq!(index.verdict(uncompiled), Some(Verdict::Dynamic));
     }
 
@@ -851,56 +926,67 @@ mod tests {
     fn a_matching_hash_is_trusted() {
         let mut stream = trades_repacked();
         stream.record_layouts[0].layout_hash = trades_layout().record_layouts[0].layout_hash;
-        let index = LayoutIndex::new(&stream, default_layout());
+        let index = LayoutIndex::new(&stream, default_layout()).unwrap();
         assert_eq!(index.verdict(rtype::MBP_0), Some(Verdict::Compiled));
     }
 
     #[test]
     fn ts_out_reads_from_the_extensions() {
-        let index = LayoutIndex::new(&trades_with_ts_out(), default_layout());
-        let rec = trade_with_ext::<64>(&777u64.to_le_bytes());
+        let index = LayoutIndex::new(&trades_with_ts_out(), default_layout()).unwrap();
+        let buf = trade_with_ext::<64>(&777u64.to_le_bytes());
+        let rec = index.resolve(buf.as_rec_ref()).unwrap();
 
         assert_eq!(rec.record_size(), 64);
         assert_eq!(rec.get::<v4::TradeMsg>().unwrap().price, 123_000_000_000);
-        assert_eq!(rec.field(&index, fields::TS_OUT), Some(777));
+        assert_eq!(rec.field(fields::TS_OUT), Some(777));
     }
 
     #[test]
-    fn absent_extension_reads_as_none() {
-        let index = LayoutIndex::new(&trades_with_ts_out(), default_layout());
+    fn undeclared_extension_reads_as_none() {
+        let index = LayoutIndex::new(&trades_layout(), default_layout()).unwrap();
         let trade = sample_trade();
-        let rec = crate::RecordRef::from(&trade);
+        let rec = index.resolve(crate::RecordRef::from(&trade)).unwrap();
 
-        assert!(rec.field(&index, fields::TS_OUT).is_none());
-        assert!(index.offset_of(rtype::MBP_0, fields::TS_OUT).is_some());
+        assert!(rec.field(fields::TS_OUT).is_none());
+        assert!(index.offset_of(rtype::MBP_0, fields::TS_OUT).is_none());
+    }
+
+    #[test]
+    fn field_at_rejects_an_offset_from_another_stream() {
+        let ts_out_index = LayoutIndex::new(&trades_with_ts_out(), default_layout()).unwrap();
+        let ts_out = ts_out_index
+            .offset_of(rtype::MBP_0, fields::TS_OUT)
+            .unwrap();
+        let opra_index = LayoutIndex::new(&trades_opra_sale_condition(), default_layout()).unwrap();
+        let buf = trade_with_ext::<64>(&777u64.to_le_bytes());
+        let rec = opra_index.resolve(buf.as_rec_ref()).unwrap();
+
+        assert!(rec.field_at(ts_out).is_none());
     }
 
     #[test]
     fn sale_condition_reads_at_each_datasets_type() {
-        let opra_idx = LayoutIndex::new(&trades_opra_sale_condition(), default_layout());
-        let rec = trade_with_ext::<64>(b"@");
-        assert_eq!(
-            rec.field(&opra_idx, sale_condition::<Char>()),
-            Some(b'@' as c_char)
-        );
+        let opra_idx = LayoutIndex::new(&trades_opra_sale_condition(), default_layout()).unwrap();
+        let buf = trade_with_ext::<64>(b"@");
+        let rec = opra_idx.resolve(buf.as_rec_ref()).unwrap();
+        assert_eq!(rec.field(sale_condition::<Char>()), Some(b'@' as c_char));
+        assert!(rec.field(sale_condition::<[Char; 4]>()).is_none());
 
-        let sip_idx = LayoutIndex::new(&trades_sip_sale_condition(), default_layout());
-        let rec = trade_with_ext::<64>(b"@ TI");
+        let sip_idx = LayoutIndex::new(&trades_sip_sale_condition(), default_layout()).unwrap();
+        let buf = trade_with_ext::<64>(b"@ TI");
+        let rec = sip_idx.resolve(buf.as_rec_ref()).unwrap();
         assert_eq!(
-            rec.field(&sip_idx, sale_condition::<[Char; 4]>()),
+            rec.field(sale_condition::<[Char; 4]>()),
             Some((*b"@ TI").map(|b| b as c_char))
         );
-        assert!(rec.field(&sip_idx, sale_condition::<Char>()).is_none());
-        assert!(rec
-            .field(&opra_idx, sale_condition::<[Char; 4]>())
-            .is_none());
+        assert!(rec.field(sale_condition::<Char>()).is_none());
     }
 
     #[rstest]
     #[case::opra(trades_opra_sale_condition(), 1)]
     #[case::sip(trades_sip_sale_condition(), 4)]
     fn sale_condition_layouts_stay_castable(#[case] stream: StreamLayout, #[case] size: u16) {
-        let index = LayoutIndex::new(&stream, default_layout());
+        let index = LayoutIndex::new(&stream, default_layout()).unwrap();
         assert_eq!(index.verdict(rtype::MBP_0), Some(Verdict::Compiled));
 
         let rec = stream.record_layout(rtype::MBP_0).unwrap();
@@ -951,7 +1037,7 @@ mod tests {
                 .unwrap()
                 .layout_hash
         );
-        let index = LayoutIndex::new(&stream, default_layout());
+        let index = LayoutIndex::new(&stream, default_layout()).unwrap();
         assert_eq!(index.verdict(rtype::MBO), Some(Verdict::Compiled));
     }
 
@@ -1104,7 +1190,9 @@ mod tests {
             side: side as c_char,
             ..sample_mbo()
         };
-        let value = mbo
+        let value = index
+            .resolve(crate::RecordRef::from(&mbo))
+            .unwrap()
             .enum_at(&index.field_by_name(rtype::MBO, "side").unwrap())
             .unwrap();
         assert_eq!(value.raw(), u16::from(side));
@@ -1120,13 +1208,15 @@ mod tests {
         #[case] enum_name: &str,
         #[case] label: &str,
     ) {
-        let index = LayoutIndex::new(default_layout(), default_layout());
+        let index = LayoutIndex::new(default_layout(), default_layout()).unwrap();
         let stat = StatMsg {
             stat_type: StatType::OpenInterest as u16,
             update_action: StatUpdateAction::Delete as u8,
             ..Default::default()
         };
-        let value = stat
+        let value = index
+            .resolve(crate::RecordRef::from(&stat))
+            .unwrap()
             .enum_at(&index.field_by_name(rtype::STATISTICS, name).unwrap())
             .unwrap();
         assert_eq!(value.enum_name(), Some(enum_name));
@@ -1140,7 +1230,9 @@ mod tests {
             flags: FlagSet::new(flags::LAST | flags::BAD_TS_RECV | 1),
             ..sample_mbo()
         };
-        let value = mbo
+        let value = index
+            .resolve(crate::RecordRef::from(&mbo))
+            .unwrap()
             .bit_set_at(&index.field_by_name(rtype::MBO, "flags").unwrap())
             .unwrap();
         assert_eq!(value.raw(), 0x89);
@@ -1149,13 +1241,14 @@ mod tests {
 
     #[test]
     fn dyn_reads_reject_the_wrong_kind_and_rtype() {
-        let index = LayoutIndex::new(default_layout(), default_layout());
+        let index = LayoutIndex::new(default_layout(), default_layout()).unwrap();
         let mbo = sample_mbo();
+        let rec = index.resolve(crate::RecordRef::from(&mbo)).unwrap();
         let side = index.field_by_name(rtype::MBO, "side").unwrap();
         let flags = index.field_by_name(rtype::MBO, "flags").unwrap();
-        assert!(mbo.enum_at(&flags).is_none());
-        assert!(mbo.bit_set_at(&side).is_none());
+        assert!(rec.enum_at(&flags).is_none());
+        assert!(rec.bit_set_at(&side).is_none());
         let stat_type = index.field_by_name(rtype::STATISTICS, "stat_type").unwrap();
-        assert!(mbo.enum_at(&stat_type).is_none());
+        assert!(rec.enum_at(&stat_type).is_none());
     }
 }

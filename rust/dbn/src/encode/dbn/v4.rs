@@ -130,13 +130,14 @@ where
     /// Encodes a single record.
     ///
     /// # Errors
-    /// This function returns an error if it fails to write to the underlying writer.
+    /// This function returns an error if `record`'s header describes a record of a
+    /// different size or it fails to write to the underlying writer.
     pub fn encode<R>(&mut self, record: &R) -> Result<()>
     where
         R: HasRType<Header = v4::RecordHeader>,
     {
         self.writer
-            .write_all(record.as_ref())
+            .write_all(crate::encode::record_bytes(record)?)
             .map_err(|e| Error::io(e, "serializing record"))
     }
 
@@ -512,7 +513,8 @@ where
     /// Encodes a single record.
     ///
     /// # Errors
-    /// This function returns an error if it fails to write to the underlying writer.
+    /// This function returns an error if `record`'s header describes a record of a
+    /// different size or it fails to write to the underlying writer.
     ///
     /// # Cancel safety
     /// This method is not cancellation safe. If this method is used in a
@@ -524,7 +526,7 @@ where
         R: HasRType<Header = v4::RecordHeader>,
     {
         self.writer
-            .write_all(record.as_ref())
+            .write_all(crate::encode::record_bytes(record)?)
             .await
             .map_err(|e| Error::io(e, "serializing record"))
     }
@@ -830,6 +832,42 @@ mod tests {
         let err = encoder.encode(&trade).unwrap_err();
         assert!(err.to_string().contains("header length"), "{err}");
         assert_eq!(encoder.get_ref().len(), metadata_len);
+    }
+
+    #[test]
+    fn a_typed_record_borrowed_with_an_extension_is_refused() {
+        let mut buf = v4::RecordBuf::<64>::from(trade());
+        // SAFETY: the buffer holds 64 bytes
+        unsafe { buf.header_mut().set_record_size(64) };
+        let rec_ref = buf.as_rec_ref();
+        let mut encoder = RecordEncoder::new(Vec::new());
+
+        let err = encoder
+            .encode(rec_ref.get::<v4::TradeMsg>().unwrap())
+            .unwrap_err();
+        assert!(err.to_string().contains("RecordRef"), "{err}");
+        assert!(encoder.get_ref().is_empty());
+        encoder.encode_ref(rec_ref).unwrap();
+        assert_eq!(encoder.get_ref().as_slice(), buf.as_ref());
+    }
+
+    #[cfg(feature = "async")]
+    #[tokio::test]
+    async fn the_async_encoder_refuses_a_typed_record_borrowed_with_an_extension() {
+        let mut buf = v4::RecordBuf::<64>::from(trade());
+        // SAFETY: the buffer holds 64 bytes
+        unsafe { buf.header_mut().set_record_size(64) };
+        let rec_ref = buf.as_rec_ref();
+        let mut encoder = AsyncRecordEncoder::new(Vec::new());
+
+        let err = encoder
+            .encode(rec_ref.get::<v4::TradeMsg>().unwrap())
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("RecordRef"), "{err}");
+        assert!(encoder.get_ref().is_empty());
+        encoder.encode_ref(rec_ref).await.unwrap();
+        assert_eq!(encoder.get_ref().as_slice(), buf.as_ref());
     }
 
     #[test]

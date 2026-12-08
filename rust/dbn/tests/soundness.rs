@@ -2,8 +2,18 @@
 //!
 //! These assertions only prove anything under
 //! `cargo +nightly miri test --test soundness`.
+#![allow(clippy::clone_on_copy)]
 
-use dbn::{MboMsg, Record, RecordBuf, RecordMut, RecordRef, RecordRefMut};
+use std::mem::size_of;
+
+use dbn::{
+    layout::{LayoutIndex, StreamLayoutBuilder},
+    v4::{self, fields, rtype},
+    MboMsg, Record, RecordBuf, RecordHeaderMut, RecordMut, RecordRef, RecordRefMut, WithTsOut,
+    SYMBOL_CSTR_LEN,
+};
+
+const TS_OUT: u64 = 1_658_441_851_999_000_000;
 
 #[repr(align(8))]
 struct AlignedBuf([u8; 128]);
@@ -96,4 +106,75 @@ fn record_buf_round_trips_through_a_mutable_view() {
     let mut rec = buf.as_rec_ref_mut();
     rec.get_mut::<MboMsg>().unwrap().order_id = 13;
     assert_eq!(buf.get::<MboMsg>().unwrap().order_id, 13);
+}
+
+#[test]
+fn clone_of_a_record_borrowed_with_ts_out_holds_only_its_struct() {
+    let with_ts_out = WithTsOut::new(MboMsg::default(), TS_OUT);
+    let mbo = RecordRef::from(&with_ts_out)
+        .get::<MboMsg>()
+        .unwrap()
+        .clone();
+    assert_eq!(mbo.as_ref().len(), size_of::<MboMsg>());
+}
+
+#[test]
+#[should_panic(expected = "header describes")]
+fn record_ref_from_a_clone_with_ts_out_panics() {
+    let with_ts_out = WithTsOut::new(MboMsg::default(), TS_OUT);
+    let mbo = RecordRef::from(&with_ts_out)
+        .get::<MboMsg>()
+        .unwrap()
+        .clone();
+    let _ = RecordRef::from(&mbo);
+}
+
+#[test]
+fn v4_typed_view_holds_only_base_bytes() {
+    let (buf, index) = v4_mbo_with_ts_out();
+    let rec = buf.as_rec_ref();
+    let mbo = rec.get::<v4::MboMsg>().unwrap();
+    assert_eq!(mbo.as_ref().len(), size_of::<v4::MboMsg>());
+    assert_eq!(rec.as_ref().len(), size_of::<v4::MboMsg>() + 8);
+    let resolved = index.resolve(rec).unwrap();
+    assert_eq!(resolved.field(fields::TS_OUT), Some(TS_OUT));
+    let mbo = resolved.get::<v4::MboMsg>().unwrap();
+    assert_eq!(mbo.field(fields::TS_OUT), Some(TS_OUT));
+}
+
+#[test]
+#[should_panic(expected = "header describes")]
+fn v4_record_ref_from_a_clone_with_extensions_panics() {
+    let (buf, _) = v4_mbo_with_ts_out();
+    let mbo = buf.get::<v4::MboMsg>().unwrap().clone();
+    assert_eq!(mbo.as_ref().len(), size_of::<v4::MboMsg>());
+    let _ = v4::RecordRef::from(&mbo);
+}
+
+#[test]
+#[should_panic(expected = "header describes")]
+fn v4_framing_rtype_on_a_compiled_struct_panics() {
+    let mbo = v4::MboMsg {
+        hd: v4::RecordHeader::new::<v4::MboMsg>(0xFE, u16::MAX, 0, 0),
+        ..Default::default()
+    };
+    assert_eq!(mbo.as_ref().len(), size_of::<v4::MboMsg>());
+    let _ = v4::RecordRef::from(&mbo);
+}
+
+fn v4_mbo_with_ts_out() -> (v4::RecordBuf, LayoutIndex) {
+    let mut sb = StreamLayoutBuilder::new(1, SYMBOL_CSTR_LEN as u16);
+    let mut mbo = sb.layout_of::<v4::MboMsg>(rtype::MBO);
+    mbo.finish_base();
+    mbo.field(fields::TS_OUT, "ts_out");
+    mbo.finish();
+    let layout = sb.build().unwrap();
+    let index = LayoutIndex::new(&layout, v4::layouts::default_layout()).unwrap();
+
+    let base = size_of::<v4::MboMsg>();
+    let mut buf = v4::RecordBuf::from(v4::MboMsg::default());
+    // SAFETY: `v4::RecordBuf` holds the largest record a layout can describe
+    unsafe { buf.header_mut().set_record_size(base + 8) };
+    buf.raw_buf_mut()[base..base + 8].copy_from_slice(&TS_OUT.to_le_bytes());
+    (buf, index)
 }

@@ -12,10 +12,10 @@ use super::{
 };
 use crate::prelude::*;
 use crate::{
-    layout::{DynFieldAccess, LayoutIndex, Verdict},
+    layout::{LayoutIndex, Verdict},
     record::str_to_c_chars,
     v4::types::Decimal,
-    ErrorCode, StatType, StatusAction, SystemCode,
+    ErrorCode, RecordHeaderMut, RecordMut, StatType, StatusAction, SystemCode,
 };
 
 /// `(registry ID, offset)` pairs for the named fields of a struct.
@@ -85,7 +85,7 @@ fn default_layout_carries_a_schema(#[case] rtype: u16, #[case] expected: crate::
 #[test]
 fn default_layout_is_compiled_for_every_rtype() {
     let layout = default_layout();
-    let index = LayoutIndex::new(layout, layout);
+    let index = LayoutIndex::new(layout, layout).unwrap();
     for rec in &layout.record_layouts {
         assert_eq!(
             index.verdict(rec.rtype),
@@ -195,7 +195,7 @@ fn default_layout_places_every_field(
 }
 
 fn index() -> LayoutIndex {
-    LayoutIndex::new(default_layout(), default_layout())
+    LayoutIndex::new(default_layout(), default_layout()).unwrap()
 }
 
 #[rstest]
@@ -229,7 +229,10 @@ fn reads_ohlcv_close() {
         volume: 10,
     };
     assert_eq!(
-        ohlcv.field(&index(), fields::CLOSE),
+        index()
+            .resolve(RecordRef::from(&ohlcv))
+            .unwrap()
+            .field(fields::CLOSE),
         Some(Decimal {
             raw: 3_250_000_000,
             scale: -9
@@ -250,7 +253,9 @@ fn reads_status_action() {
         is_short_sell_restricted: b'N' as c_char,
         _reserved: [0; 7],
     };
-    let action = status.field(&index(), fields::STATUS_ACTION).unwrap();
+    let index = index();
+    let rec = index.resolve(RecordRef::from(&status)).unwrap();
+    let action = rec.field(fields::STATUS_ACTION).unwrap();
     assert_eq!(action.get().unwrap(), StatusAction::PreOpen);
 }
 
@@ -266,15 +271,12 @@ fn reads_error_code_and_message() {
         err: str_to_c_chars("bad key").unwrap(),
     };
     let index = index();
+    let rec = index.resolve(RecordRef::from(&error)).unwrap();
     assert_eq!(
-        error
-            .field(&index, fields::ERROR_CODE)
-            .unwrap()
-            .get()
-            .unwrap(),
+        rec.field(fields::ERROR_CODE).unwrap().get().unwrap(),
         ErrorCode::AuthFailed
     );
-    assert_eq!(error.field(&index, fields::ERR), Some("bad key"));
+    assert_eq!(rec.field(fields::ERR), Some("bad key"));
 }
 
 #[test]
@@ -287,7 +289,9 @@ fn reads_system_message() {
         _reserved: [0; 2],
         msg: str_to_c_chars("subscribed").unwrap(),
     };
-    assert_eq!(system.field(&index(), fields::MSG), Some("subscribed"));
+    let index = index();
+    let rec = index.resolve(RecordRef::from(&system)).unwrap();
+    assert_eq!(rec.field(fields::MSG), Some("subscribed"));
 }
 
 #[test]
@@ -306,11 +310,10 @@ fn reads_stat_type() {
         stat_flags: 0,
         _reserved: [0; 3],
     };
+    let index = index();
+    let rec = index.resolve(RecordRef::from(&stat)).unwrap();
     assert_eq!(
-        stat.field(&index(), fields::STAT_TYPE)
-            .unwrap()
-            .get()
-            .unwrap(),
+        rec.field(fields::STAT_TYPE).unwrap().get().unwrap(),
         StatType::SettlementPrice
     );
 }
@@ -366,8 +369,7 @@ mod decoded_layout {
         },
         encode::dbn::v4::Encoder,
         layout::{
-            DynFieldAccess, RecordLayoutBuilder, RecordLayoutDesc, StreamLayout,
-            StreamLayoutBuilder, Verdict,
+            RecordLayoutBuilder, RecordLayoutDesc, StreamLayout, StreamLayoutBuilder, Verdict,
         },
         record::{RecordHeaderMut, RecordMut},
         v4::{
@@ -469,28 +471,25 @@ mod decoded_layout {
         let mut decoder = Decoder::with_fsm(encoded.as_slice(), fsm)?;
         assert_eq!(decoder.metadata().layout.as_ref(), Some(&layout));
         let index = decoder
-            .metadata()
             .layout_index()
-            .expect("version 4 carries a layout");
+            .expect("version 4 carries a layout")
+            .clone();
         assert_eq!(index.verdict(rtype::MBP_0), Some(Verdict::Compiled));
-        let rec = decoder.decode_ref()?.expect("one trade record");
+        let rec = decoder.decode_resolved()?.expect("one trade record");
 
         assert_eq!(rec.as_ref(), sent.as_rec_ref().as_ref());
         match ext.len() {
-            1 => assert_eq!(
-                rec.field(&index, sale_condition::<Char>()),
-                Some(b'@' as c_char)
-            ),
+            1 => assert_eq!(rec.field(sale_condition::<Char>()), Some(b'@' as c_char)),
             4 => assert_eq!(
-                rec.field(&index, sale_condition::<[Char; 4]>()),
+                rec.field(sale_condition::<[Char; 4]>()),
                 Some((*b"@ TI").map(|b| b as c_char))
             ),
-            _ => assert_eq!(rec.field(&index, fields::TS_OUT), Some(TS_OUT)),
+            _ => assert_eq!(rec.field(fields::TS_OUT), Some(TS_OUT)),
         }
         if ts_out {
-            assert!(rec.field(&index, sale_condition::<Char>()).is_none());
+            assert!(rec.field(sale_condition::<Char>()).is_none());
         } else {
-            assert!(rec.field(&index, fields::TS_OUT).is_none());
+            assert!(rec.field(fields::TS_OUT).is_none());
         }
         Ok(())
     }
@@ -581,37 +580,48 @@ fn every_label_def_is_used_and_every_enum_labeled() {
 }
 
 #[test]
-fn offsets_of_undeclared_extensions_are_none() {
-    let index = LayoutIndex::new(default_layout(), default_layout());
-    let offsets = InstrumentDefOffsets::resolve(&index).unwrap();
-    let rec = InstrumentDefMsg::default();
-    let def = ResolvedInstrumentDefRef::resolve(&rec, &offsets);
+fn rec_reads_undeclared_extensions_as_none() {
+    let index = LayoutIndex::new(default_layout(), default_layout()).unwrap();
+    let record_len = index
+        .record(rtype::INSTRUMENT_DEF)
+        .unwrap()
+        .record_len()
+        .unwrap();
+    let mut buf = RecordBuf::<512>::from(InstrumentDefMsg::default());
+    // SAFETY: the buffer holds 512 bytes
+    unsafe {
+        buf.header_mut()
+            .set_record_size(usize::from(record_len.get()))
+    };
+    let rec = index.resolve(buf.as_rec_ref()).unwrap();
+    let def = rec.try_get::<InstrumentDefMsg>().unwrap();
 
+    assert_eq!(def.raw_symbol().unwrap(), "");
     assert_eq!(def.strike_price(), None);
     assert_eq!(def.strike_price_f64(), None);
     assert_eq!(def.raw_expiration(), None);
     assert_eq!(def.expiration(), None);
     assert_eq!(def.leg_side().unwrap(), None);
+    assert_eq!(def.group().unwrap(), None);
 }
 
 #[test]
-fn required_field_beyond_record_is_an_error() {
-    let index = LayoutIndex::new(default_layout(), default_layout());
-    let offsets = InstrumentDefOffsets::resolve(&index).unwrap();
+fn bare_definition_does_not_resolve() {
+    let index = LayoutIndex::new(default_layout(), default_layout()).unwrap();
     // The bare struct's length ends before `raw_symbol`
     let rec = InstrumentDefMsg::default();
-    assert!(ResolvedInstrumentDefRef::resolve(&rec, &offsets)
-        .raw_symbol()
-        .is_err());
+    assert!(index.resolve(RecordRef::from(&rec)).is_err());
 }
 
 #[test]
-fn offsets_require_a_layout_for_the_rtype() {
+fn rec_offset_requires_a_layout_for_the_record_type() {
     let mut sb = crate::layout::StreamLayoutBuilder::new(1, 8);
     sb.layout_of::<MboMsg>(rtype::MBO).finish();
-    let index = LayoutIndex::new(&sb.build().unwrap(), default_layout());
+    let index = LayoutIndex::new(&sb.build().unwrap(), default_layout()).unwrap();
 
-    assert!(InstrumentDefOffsets::resolve(&index).is_err());
-    assert!(ImbalanceOffsets::resolve(&index).is_err());
-    assert!(SymbolMappingOffsets::resolve(&index).is_err());
+    let err = index
+        .rec_offset::<InstrumentDefMsg, _>(fields::RAW_SYMBOL)
+        .unwrap_err();
+    assert!(err.to_string().contains("declares no"), "{err}");
+    assert!(index.rec_offset::<MboMsg, _>(fields::ORDER_ID).is_ok());
 }

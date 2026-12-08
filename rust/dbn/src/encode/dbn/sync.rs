@@ -447,11 +447,14 @@ where
 {
     fn encode_record<R: DbnEncodable>(&mut self, record: &R) -> Result<()> {
         self.writer
-            .write_all(record.as_ref())
+            .write_all(crate::encode::record_bytes(record)?)
             .map_err(|e| Error::io(e, format!("serializing {record:?}")))
     }
 
     fn encode_records<R: DbnEncodable>(&mut self, records: &[R]) -> Result<()> {
+        for record in records {
+            crate::encode::record_bytes(record)?;
+        }
         // SAFETY: DBN records have no implicit padding and are POD structs
         let slice = unsafe {
             std::slice::from_raw_parts::<u8>(records.as_ptr() as *const u8, size_of_val(records))
@@ -1034,7 +1037,7 @@ mod tests {
         use crate::{
             decode::{DecodeRecord, DecodeRecordRef},
             encode::{dbn::RecordEncoder, EncodeRecord, EncodeRecordRef},
-            record::{MboMsg, Record, RecordHeader, TradeMsg},
+            record::{MboMsg, RecordHeader, TradeMsg},
             rtype, FlagSet, RecordRef,
         };
 
@@ -1340,34 +1343,19 @@ mod tests {
         }
 
         #[test]
-        fn test_encode_record_typed_preserves_appended_ts_out() {
+        fn test_encode_record_typed_rejects_appended_ts_out() {
             use crate::WithTsOut;
 
-            // A typed record decoded from a buffer whose header length includes
-            // an appended `ts_out` must re-encode all of those bytes through the
-            // typed `encode_record` path, matching the `RecordRef` path
-            let ts_out = 1658441851999000000u64;
-            let with_ts_out = WithTsOut::new(make_mbo_msg(100, 1658441851000000000), ts_out);
-            let buffer = with_ts_out.as_ref();
-            let rec_ref = unsafe { RecordRef::new(buffer) };
+            let with_ts_out = WithTsOut::new(make_mbo_msg(100, 1658441851000000000), 1);
+            let rec_ref = RecordRef::from(&with_ts_out);
             let mbo = rec_ref.get::<MboMsg>().unwrap();
 
-            let mut via_typed = Vec::new();
-            RecordEncoder::new(&mut via_typed)
-                .encode_record(mbo)
-                .unwrap();
-
-            let mut via_ref = Vec::new();
-            RecordEncoder::new(&mut via_ref)
-                .encode_record_ref(rec_ref)
-                .unwrap();
-
-            assert_eq!(via_typed, via_ref);
-            assert_eq!(via_typed.len(), mbo.record_size());
-            assert_eq!(
-                &via_typed[std::mem::size_of::<MboMsg>()..],
-                &ts_out.to_le_bytes()
-            );
+            let mut buf = Vec::new();
+            let mut encoder = RecordEncoder::new(&mut buf);
+            assert!(encoder.encode_record(mbo).is_err());
+            assert!(encoder.encode_records(std::slice::from_ref(mbo)).is_err());
+            encoder.encode_record_ref(rec_ref).unwrap();
+            assert_eq!(buf, with_ts_out.as_ref());
         }
     }
 

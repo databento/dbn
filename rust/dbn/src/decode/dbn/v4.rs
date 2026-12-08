@@ -14,7 +14,6 @@
 //!         DbnMetadata,
 //!     },
 //!     encode::{dbn::Encoder, EncodeRecord},
-//!     layout::DynFieldAccess,
 //!     v4::{self, fields},
 //!     Dataset, Metadata, SType, Schema, TradeMsg, WithTsOut,
 //! };
@@ -40,11 +39,10 @@
 //! let fsm = DbnFsm::builder().header::<v4::RecordHeader>().build()?;
 //! let mut decoder = Decoder::with_fsm(encoded.as_slice(), fsm)?;
 //! assert_eq!(decoder.metadata().version, v4::DBN_VERSION);
-//! let index = decoder.metadata().layout_index().unwrap();
-//! let rec = decoder.decode_ref()?.unwrap();
+//! let rec = decoder.decode_resolved()?.unwrap();
 //!
 //! assert_eq!(rec.try_get::<v4::TradeMsg>()?.price, PRICE);
-//! assert_eq!(rec.field(&index, fields::TS_OUT), Some(TS_OUT));
+//! assert_eq!(rec.field(fields::TS_OUT), Some(TS_OUT));
 //! # Ok::<_, dbn::Error>(())
 //! ```
 

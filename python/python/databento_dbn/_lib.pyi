@@ -372,7 +372,7 @@ class RType(Enum):
 
 class Side(Enum):
     """
-    A [side](https://databento.com/docs/standards-and-conventions/common-fields-enums-types)
+    A [side](https://databento.com/docs/conventions/common-fields-enums-types)
     of the market. The side of the market for resting orders, or the side of the
     aggressor for trades.
 
@@ -1387,7 +1387,7 @@ class MBOMsg:
     """
     The publisher ID assigned by Databento, which denotes the dataset and venue.
 
-    See `Publishers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#publishers-datasets-and-venues.
+    See `Publishers` https://databento.com/docs/conventions/common-fields-enums-types#publishers-datasets-and-venues.
 
     """
 
@@ -1395,7 +1395,7 @@ class MBOMsg:
     """
     The numeric instrument ID.
 
-    See `Instrument identifiers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers.
+    See `Instrument identifiers` https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers.
 
     """
 
@@ -1409,8 +1409,8 @@ class MBOMsg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -1428,8 +1428,8 @@ class MBOMsg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -1453,7 +1453,7 @@ class MBOMsg:
     The matching-engine-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
+    See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
 
     """
 
@@ -1462,7 +1462,7 @@ class MBOMsg:
     The live gateway send timestamp expressed as the number of nanoseconds since the
     UNIX epoch. Returns `UNDEF_TIMESTAMP` when not set.
 
-    See `ts_out` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-out.
+    See `ts_out` https://databento.com/docs/conventions/common-fields-enums-types#ts-out.
 
     """
 
@@ -1502,7 +1502,7 @@ class MBOMsg:
     The order price where every 1 unit corresponds to 1e-9, i.e. 1/1,000,000,000 or
     0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_price
 
@@ -1531,7 +1531,7 @@ class MBOMsg:
         """
         The event action. Can be **A**dd, **C**ancel, **M**odify, clea**R** book, **T**rade, **F**ill, or **N**one.
 
-        See [Action](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#action).
+        See [Action](https://databento.com/docs/conventions/common-fields-enums-types#action).
 
         Returns
         -------
@@ -1547,7 +1547,7 @@ class MBOMsg:
         The side that initiates the event. Can be **A**sk for a sell order (or sell aggressor in
         a trade), **B**id for a buy order (or buy aggressor in a trade), or **N**one where no side is specified.
 
-        See [Side](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#side).
+        See [Side](https://databento.com/docs/conventions/common-fields-enums-types#side).
 
         Returns
         -------
@@ -1573,7 +1573,7 @@ class MBOMsg:
     The capture-server-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See [ts_recv](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv).
+    See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
 
     """
 
@@ -1582,7 +1582,7 @@ class MBOMsg:
     The matching-engine-sending timestamp expressed as the number of nanoseconds before
     `ts_recv`.
 
-    See [ts_in_delta](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-in-delta).
+    See [ts_in_delta](https://databento.com/docs/conventions/common-fields-enums-types#ts-in-delta).
 
     """
 
@@ -1643,7 +1643,7 @@ class BidAskPair:
     """
     The publisher ID assigned by Databento, which denotes the dataset and venue.
 
-    See `Publishers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#publishers-datasets-and-venues.
+    See `Publishers` https://databento.com/docs/conventions/common-fields-enums-types#publishers-datasets-and-venues.
 
     """
 
@@ -1651,7 +1651,7 @@ class BidAskPair:
     """
     The numeric instrument ID.
 
-    See `Instrument identifiers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers.
+    See `Instrument identifiers` https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers.
 
     """
 
@@ -1665,8 +1665,8 @@ class BidAskPair:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -1684,8 +1684,8 @@ class BidAskPair:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -1709,7 +1709,7 @@ class BidAskPair:
     The matching-engine-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
+    See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
 
     """
 
@@ -1718,7 +1718,7 @@ class BidAskPair:
     The live gateway send timestamp expressed as the number of nanoseconds since the
     UNIX epoch. Returns `UNDEF_TIMESTAMP` when not set.
 
-    See `ts_out` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-out.
+    See `ts_out` https://databento.com/docs/conventions/common-fields-enums-types#ts-out.
 
     """
 
@@ -1753,7 +1753,7 @@ class BidAskPair:
     The bid price where every 1 unit corresponds to 1e-9, i.e. 1/1,000,000,000 or
     0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_bid_px
 
@@ -1778,7 +1778,7 @@ class BidAskPair:
     The ask price where every 1 unit corresponds to 1e-9, i.e. 1/1,000,000,000 or
     0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_ask_px
 
@@ -1859,7 +1859,7 @@ class ConsolidatedBidAskPair:
     """
     The publisher ID assigned by Databento, which denotes the dataset and venue.
 
-    See `Publishers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#publishers-datasets-and-venues.
+    See `Publishers` https://databento.com/docs/conventions/common-fields-enums-types#publishers-datasets-and-venues.
 
     """
 
@@ -1867,7 +1867,7 @@ class ConsolidatedBidAskPair:
     """
     The numeric instrument ID.
 
-    See `Instrument identifiers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers.
+    See `Instrument identifiers` https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers.
 
     """
 
@@ -1881,8 +1881,8 @@ class ConsolidatedBidAskPair:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -1900,8 +1900,8 @@ class ConsolidatedBidAskPair:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -1925,7 +1925,7 @@ class ConsolidatedBidAskPair:
     The matching-engine-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
+    See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
 
     """
 
@@ -1934,7 +1934,7 @@ class ConsolidatedBidAskPair:
     The live gateway send timestamp expressed as the number of nanoseconds since the
     UNIX epoch. Returns `UNDEF_TIMESTAMP` when not set.
 
-    See `ts_out` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-out.
+    See `ts_out` https://databento.com/docs/conventions/common-fields-enums-types#ts-out.
 
     """
 
@@ -1969,7 +1969,7 @@ class ConsolidatedBidAskPair:
     The bid price where every 1 unit corresponds to 1e-9, i.e. 1/1,000,000,000 or
     0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_bid_px
 
@@ -1994,7 +1994,7 @@ class ConsolidatedBidAskPair:
     The ask price where every 1 unit corresponds to 1e-9, i.e. 1/1,000,000,000 or
     0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_ask_px
 
@@ -2016,7 +2016,7 @@ class ConsolidatedBidAskPair:
     """
     The publisher ID indicating the venue containing the best bid.
 
-    See [Publishers](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#publishers-datasets-and-venues).
+    See [Publishers](https://databento.com/docs/conventions/common-fields-enums-types#publishers-datasets-and-venues).
 
     """
 
@@ -2024,7 +2024,7 @@ class ConsolidatedBidAskPair:
     """
     The publisher ID indicating the venue containing the best ask.
 
-    See [Publishers](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#publishers-datasets-and-venues).
+    See [Publishers](https://databento.com/docs/conventions/common-fields-enums-types#publishers-datasets-and-venues).
 
     """
 
@@ -2086,7 +2086,7 @@ class TradeMsg:
     """
     The publisher ID assigned by Databento, which denotes the dataset and venue.
 
-    See `Publishers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#publishers-datasets-and-venues.
+    See `Publishers` https://databento.com/docs/conventions/common-fields-enums-types#publishers-datasets-and-venues.
 
     """
 
@@ -2094,7 +2094,7 @@ class TradeMsg:
     """
     The numeric instrument ID.
 
-    See `Instrument identifiers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers.
+    See `Instrument identifiers` https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers.
 
     """
 
@@ -2108,8 +2108,8 @@ class TradeMsg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -2127,8 +2127,8 @@ class TradeMsg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -2152,7 +2152,7 @@ class TradeMsg:
     The matching-engine-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
+    See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
 
     """
 
@@ -2161,7 +2161,7 @@ class TradeMsg:
     The live gateway send timestamp expressed as the number of nanoseconds since the
     UNIX epoch. Returns `UNDEF_TIMESTAMP` when not set.
 
-    See `ts_out` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-out.
+    See `ts_out` https://databento.com/docs/conventions/common-fields-enums-types#ts-out.
 
     """
 
@@ -2195,7 +2195,7 @@ class TradeMsg:
     """
     The trade price where every 1 unit corresponds to 1e-9, i.e. 1/1,000,000,000 or 0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_price
 
@@ -2212,7 +2212,7 @@ class TradeMsg:
         """
         The event action. Always **T**rade in the trades schema.
 
-        See [Action](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#action).
+        See [Action](https://databento.com/docs/conventions/common-fields-enums-types#action).
 
         Returns
         -------
@@ -2227,7 +2227,7 @@ class TradeMsg:
         """
         The side that initiates the trade. Can be **A**sk for a sell aggressor in a trade, **B**id for a buy aggressor in a trade, or **N**one where no side is specified.
 
-        See [Side](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#side).
+        See [Side](https://databento.com/docs/conventions/common-fields-enums-types#side).
 
         Returns
         -------
@@ -2266,7 +2266,7 @@ class TradeMsg:
     The capture-server-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See [ts_recv](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv).
+    See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
 
     """
 
@@ -2275,7 +2275,7 @@ class TradeMsg:
     The matching-engine-sending timestamp expressed as the number of nanoseconds before
     `ts_recv`.
 
-    See [ts_in_delta](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-in-delta).
+    See [ts_in_delta](https://databento.com/docs/conventions/common-fields-enums-types#ts-in-delta).
 
     """
 
@@ -2345,7 +2345,7 @@ class MBP1Msg:
     """
     The publisher ID assigned by Databento, which denotes the dataset and venue.
 
-    See `Publishers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#publishers-datasets-and-venues.
+    See `Publishers` https://databento.com/docs/conventions/common-fields-enums-types#publishers-datasets-and-venues.
 
     """
 
@@ -2353,7 +2353,7 @@ class MBP1Msg:
     """
     The numeric instrument ID.
 
-    See `Instrument identifiers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers.
+    See `Instrument identifiers` https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers.
 
     """
 
@@ -2367,8 +2367,8 @@ class MBP1Msg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -2386,8 +2386,8 @@ class MBP1Msg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -2411,7 +2411,7 @@ class MBP1Msg:
     The matching-engine-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
+    See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
 
     """
 
@@ -2420,7 +2420,7 @@ class MBP1Msg:
     The live gateway send timestamp expressed as the number of nanoseconds since the
     UNIX epoch. Returns `UNDEF_TIMESTAMP` when not set.
 
-    See `ts_out` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-out.
+    See `ts_out` https://databento.com/docs/conventions/common-fields-enums-types#ts-out.
 
     """
 
@@ -2455,7 +2455,7 @@ class MBP1Msg:
     The order price where every 1 unit corresponds to 1e-9, i.e. 1/1,000,000,000 or
     0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_price
 
@@ -2472,7 +2472,7 @@ class MBP1Msg:
         """
         The event action. Can be **A**dd, **C**ancel, **M**odify, clea**R** book, or **T**rade.
 
-        See [Action](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#action).
+        See [Action](https://databento.com/docs/conventions/common-fields-enums-types#action).
 
         Returns
         -------
@@ -2488,7 +2488,7 @@ class MBP1Msg:
         The side that initiates the event. Can be **A**sk for a sell order (or sell aggressor in
         a trade), **B**id for a buy order (or buy aggressor in a trade), or **N**one where no side is specified.
 
-        See [Side](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#side).
+        See [Side](https://databento.com/docs/conventions/common-fields-enums-types#side).
 
         Returns
         -------
@@ -2527,7 +2527,7 @@ class MBP1Msg:
     The capture-server-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See [ts_recv](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv).
+    See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
 
     """
 
@@ -2536,7 +2536,7 @@ class MBP1Msg:
     The matching-engine-sending timestamp expressed as the number of nanoseconds before
     `ts_recv`.
 
-    See [ts_in_delta](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-in-delta).
+    See [ts_in_delta](https://databento.com/docs/conventions/common-fields-enums-types#ts-in-delta).
 
     """
 
@@ -2689,7 +2689,7 @@ class MBP10Msg:
     """
     The publisher ID assigned by Databento, which denotes the dataset and venue.
 
-    See `Publishers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#publishers-datasets-and-venues.
+    See `Publishers` https://databento.com/docs/conventions/common-fields-enums-types#publishers-datasets-and-venues.
 
     """
 
@@ -2697,7 +2697,7 @@ class MBP10Msg:
     """
     The numeric instrument ID.
 
-    See `Instrument identifiers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers.
+    See `Instrument identifiers` https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers.
 
     """
 
@@ -2711,8 +2711,8 @@ class MBP10Msg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -2730,8 +2730,8 @@ class MBP10Msg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -2755,7 +2755,7 @@ class MBP10Msg:
     The matching-engine-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
+    See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
 
     """
 
@@ -2764,7 +2764,7 @@ class MBP10Msg:
     The live gateway send timestamp expressed as the number of nanoseconds since the
     UNIX epoch. Returns `UNDEF_TIMESTAMP` when not set.
 
-    See `ts_out` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-out.
+    See `ts_out` https://databento.com/docs/conventions/common-fields-enums-types#ts-out.
 
     """
 
@@ -2799,7 +2799,7 @@ class MBP10Msg:
     The order price where every 1 unit corresponds to 1e-9, i.e. 1/1,000,000,000 or
     0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_price
 
@@ -2816,7 +2816,7 @@ class MBP10Msg:
         """
         The event action. Can be **A**dd, **C**ancel, **M**odify, clea**R** book, or **T**rade.
 
-        See [Action](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#action).
+        See [Action](https://databento.com/docs/conventions/common-fields-enums-types#action).
 
         Returns
         -------
@@ -2832,7 +2832,7 @@ class MBP10Msg:
         The side that initiates the event. Can be **A**sk for a sell order (or sell aggressor in
         a trade), **B**id for a buy order (or buy aggressor in a trade), or **N**one where no side is specified.
 
-        See [Side](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#side).
+        See [Side](https://databento.com/docs/conventions/common-fields-enums-types#side).
 
         Returns
         -------
@@ -2871,7 +2871,7 @@ class MBP10Msg:
     The capture-server-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See [ts_recv](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv).
+    See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
 
     """
 
@@ -2880,7 +2880,7 @@ class MBP10Msg:
     The matching-engine-sending timestamp expressed as the number of nanoseconds before
     `ts_recv`.
 
-    See [ts_in_delta](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-in-delta).
+    See [ts_in_delta](https://databento.com/docs/conventions/common-fields-enums-types#ts-in-delta).
 
     """
 
@@ -3643,7 +3643,7 @@ class BBOMsg:
     """
     The publisher ID assigned by Databento, which denotes the dataset and venue.
 
-    See `Publishers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#publishers-datasets-and-venues.
+    See `Publishers` https://databento.com/docs/conventions/common-fields-enums-types#publishers-datasets-and-venues.
 
     """
 
@@ -3651,7 +3651,7 @@ class BBOMsg:
     """
     The numeric instrument ID.
 
-    See `Instrument identifiers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers.
+    See `Instrument identifiers` https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers.
 
     """
 
@@ -3665,8 +3665,8 @@ class BBOMsg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -3684,8 +3684,8 @@ class BBOMsg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -3709,7 +3709,7 @@ class BBOMsg:
     The matching-engine-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
+    See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
 
     """
 
@@ -3718,7 +3718,7 @@ class BBOMsg:
     The live gateway send timestamp expressed as the number of nanoseconds since the
     UNIX epoch. Returns `UNDEF_TIMESTAMP` when not set.
 
-    See `ts_out` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-out.
+    See `ts_out` https://databento.com/docs/conventions/common-fields-enums-types#ts-out.
 
     """
 
@@ -3753,7 +3753,7 @@ class BBOMsg:
     The last trade price price where every 1 unit corresponds to 1e-9, i.e. 1/1,000,000,000
     or 0.000000001. Will be `UNDEF_PRICE` if there was no last trade in the session.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_price
 
@@ -3772,7 +3772,7 @@ class BBOMsg:
         aggressor in a trade), **B**id for a buy order (or buy aggressor in a trade), or
         **N**one where no side is specified.
 
-        See [Side](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#side).
+        See [Side](https://databento.com/docs/conventions/common-fields-enums-types#side).
 
         Returns
         -------
@@ -3805,7 +3805,7 @@ class BBOMsg:
     The end timestamp of the interval capture-server-received timestamp expressed as the
     number of nanoseconds since the UNIX epoch.
 
-    See [ts_recv](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv).
+    See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
 
     """
 
@@ -3957,7 +3957,7 @@ class CMBP1Msg:
     """
     The publisher ID assigned by Databento, which denotes the dataset and venue.
 
-    See `Publishers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#publishers-datasets-and-venues.
+    See `Publishers` https://databento.com/docs/conventions/common-fields-enums-types#publishers-datasets-and-venues.
 
     """
 
@@ -3965,7 +3965,7 @@ class CMBP1Msg:
     """
     The numeric instrument ID.
 
-    See `Instrument identifiers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers.
+    See `Instrument identifiers` https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers.
 
     """
 
@@ -3979,8 +3979,8 @@ class CMBP1Msg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -3998,8 +3998,8 @@ class CMBP1Msg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -4023,7 +4023,7 @@ class CMBP1Msg:
     The matching-engine-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
+    See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
 
     """
 
@@ -4032,7 +4032,7 @@ class CMBP1Msg:
     The live gateway send timestamp expressed as the number of nanoseconds since the
     UNIX epoch. Returns `UNDEF_TIMESTAMP` when not set.
 
-    See `ts_out` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-out.
+    See `ts_out` https://databento.com/docs/conventions/common-fields-enums-types#ts-out.
 
     """
 
@@ -4067,7 +4067,7 @@ class CMBP1Msg:
     The order price where every 1 unit corresponds to 1e-9, i.e. 1/1,000,000,000 or
     0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_price
 
@@ -4084,7 +4084,7 @@ class CMBP1Msg:
         """
         The event action. Can be **A**dd, **C**ancel, **M**odify, clea**R** book, or **T**rade.
 
-        See [Action](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#action).
+        See [Action](https://databento.com/docs/conventions/common-fields-enums-types#action).
 
         Returns
         -------
@@ -4100,7 +4100,7 @@ class CMBP1Msg:
         The side that initiates the event. Can be **A**sk for a sell order (or sell aggressor in
         a trade), **B**id for a buy order (or buy aggressor in a trade), or **N**one where no side is specified.
 
-        See [Side](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#side).
+        See [Side](https://databento.com/docs/conventions/common-fields-enums-types#side).
 
         Returns
         -------
@@ -4133,7 +4133,7 @@ class CMBP1Msg:
     The capture-server-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See [ts_recv](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv).
+    See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
 
     """
 
@@ -4142,7 +4142,7 @@ class CMBP1Msg:
     The matching-engine-sending timestamp expressed as the number of nanoseconds before
     `ts_recv`.
 
-    See [ts_in_delta](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-in-delta).
+    See [ts_in_delta](https://databento.com/docs/conventions/common-fields-enums-types#ts-in-delta).
 
     """
 
@@ -4285,7 +4285,7 @@ class CBBOMsg:
     """
     The publisher ID assigned by Databento, which denotes the dataset and venue.
 
-    See `Publishers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#publishers-datasets-and-venues.
+    See `Publishers` https://databento.com/docs/conventions/common-fields-enums-types#publishers-datasets-and-venues.
 
     """
 
@@ -4293,7 +4293,7 @@ class CBBOMsg:
     """
     The numeric instrument ID.
 
-    See `Instrument identifiers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers.
+    See `Instrument identifiers` https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers.
 
     """
 
@@ -4307,8 +4307,8 @@ class CBBOMsg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -4326,8 +4326,8 @@ class CBBOMsg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -4351,7 +4351,7 @@ class CBBOMsg:
     The matching-engine-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
+    See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
 
     """
 
@@ -4360,7 +4360,7 @@ class CBBOMsg:
     The live gateway send timestamp expressed as the number of nanoseconds since the
     UNIX epoch. Returns `UNDEF_TIMESTAMP` when not set.
 
-    See `ts_out` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-out.
+    See `ts_out` https://databento.com/docs/conventions/common-fields-enums-types#ts-out.
 
     """
 
@@ -4395,7 +4395,7 @@ class CBBOMsg:
     The last trade price price where every 1 unit corresponds to 1e-9, i.e. 1/1,000,000,000
     or 0.000000001. Will be `UNDEF_PRICE` if there was no last trade in the session.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_price
 
@@ -4414,7 +4414,7 @@ class CBBOMsg:
         aggressor in a trade), **B**id for a buy order (or buy aggressor in a trade), or
         **N**one where no side is specified.
 
-        See [Side](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#side).
+        See [Side](https://databento.com/docs/conventions/common-fields-enums-types#side).
 
         Returns
         -------
@@ -4447,7 +4447,7 @@ class CBBOMsg:
     The end timestamp of the interval capture-server-received timestamp expressed as the
     number of nanoseconds since the UNIX epoch.
 
-    See [ts_recv](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv).
+    See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
 
     """
 
@@ -4606,7 +4606,7 @@ class OHLCVMsg:
     """
     The publisher ID assigned by Databento, which denotes the dataset and venue.
 
-    See `Publishers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#publishers-datasets-and-venues.
+    See `Publishers` https://databento.com/docs/conventions/common-fields-enums-types#publishers-datasets-and-venues.
 
     """
 
@@ -4614,7 +4614,7 @@ class OHLCVMsg:
     """
     The numeric instrument ID.
 
-    See `Instrument identifiers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers.
+    See `Instrument identifiers` https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers.
 
     """
 
@@ -4628,8 +4628,8 @@ class OHLCVMsg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -4647,8 +4647,8 @@ class OHLCVMsg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -4672,7 +4672,7 @@ class OHLCVMsg:
     The matching-engine-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
+    See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
 
     """
 
@@ -4681,7 +4681,7 @@ class OHLCVMsg:
     The live gateway send timestamp expressed as the number of nanoseconds since the
     UNIX epoch. Returns `UNDEF_TIMESTAMP` when not set.
 
-    See `ts_out` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-out.
+    See `ts_out` https://databento.com/docs/conventions/common-fields-enums-types#ts-out.
 
     """
 
@@ -4716,7 +4716,7 @@ class OHLCVMsg:
     The open price for the bar where every 1 unit corresponds to 1e-9, i.e. 1/1,000,000,000
     or 0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_open
 
@@ -4741,7 +4741,7 @@ class OHLCVMsg:
     The high price for the bar where every 1 unit corresponds to 1e-9, i.e. 1/1,000,000,000
     or 0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_high
 
@@ -4766,7 +4766,7 @@ class OHLCVMsg:
     The low price for the bar where every 1 unit corresponds to 1e-9, i.e. 1/1,000,000,000
     or 0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_low
 
@@ -4791,7 +4791,7 @@ class OHLCVMsg:
     The close price for the bar where every 1 unit corresponds to 1e-9, i.e. 1/1,000,000,000
     or 0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_close
 
@@ -4859,7 +4859,7 @@ class StatusMsg:
     """
     The publisher ID assigned by Databento, which denotes the dataset and venue.
 
-    See `Publishers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#publishers-datasets-and-venues.
+    See `Publishers` https://databento.com/docs/conventions/common-fields-enums-types#publishers-datasets-and-venues.
 
     """
 
@@ -4867,7 +4867,7 @@ class StatusMsg:
     """
     The numeric instrument ID.
 
-    See `Instrument identifiers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers.
+    See `Instrument identifiers` https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers.
 
     """
 
@@ -4881,8 +4881,8 @@ class StatusMsg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -4900,8 +4900,8 @@ class StatusMsg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -4925,7 +4925,7 @@ class StatusMsg:
     The matching-engine-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
+    See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
 
     """
 
@@ -4934,7 +4934,7 @@ class StatusMsg:
     The live gateway send timestamp expressed as the number of nanoseconds since the
     UNIX epoch. Returns `UNDEF_TIMESTAMP` when not set.
 
-    See `ts_out` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-out.
+    See `ts_out` https://databento.com/docs/conventions/common-fields-enums-types#ts-out.
 
     """
 
@@ -4966,7 +4966,7 @@ class StatusMsg:
     The capture-server-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See [ts_recv](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv).
+    See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
 
     """
 
@@ -5160,7 +5160,7 @@ class InstrumentDefMsg:
     """
     The publisher ID assigned by Databento, which denotes the dataset and venue.
 
-    See `Publishers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#publishers-datasets-and-venues.
+    See `Publishers` https://databento.com/docs/conventions/common-fields-enums-types#publishers-datasets-and-venues.
 
     """
 
@@ -5168,7 +5168,7 @@ class InstrumentDefMsg:
     """
     The numeric instrument ID.
 
-    See `Instrument identifiers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers.
+    See `Instrument identifiers` https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers.
 
     """
 
@@ -5182,8 +5182,8 @@ class InstrumentDefMsg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -5201,8 +5201,8 @@ class InstrumentDefMsg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -5226,7 +5226,7 @@ class InstrumentDefMsg:
     The matching-engine-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
+    See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
 
     """
 
@@ -5235,7 +5235,7 @@ class InstrumentDefMsg:
     The live gateway send timestamp expressed as the number of nanoseconds since the
     UNIX epoch. Returns `UNDEF_TIMESTAMP` when not set.
 
-    See `ts_out` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-out.
+    See `ts_out` https://databento.com/docs/conventions/common-fields-enums-types#ts-out.
 
     """
 
@@ -5267,7 +5267,7 @@ class InstrumentDefMsg:
     The capture-server-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See [ts_recv](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv).
+    See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
 
     """
 
@@ -5290,7 +5290,7 @@ class InstrumentDefMsg:
     The minimum constant tick for the instrument where every 1 unit corresponds to 1e-9, i.e.
     1/1,000,000,000 or 0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_min_price_increment
 
@@ -5380,7 +5380,7 @@ class InstrumentDefMsg:
     The allowable high limit price for the trading day where every 1 unit corresponds to
     1e-9, i.e. 1/1,000,000,000 or 0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_high_limit_price
 
@@ -5405,7 +5405,7 @@ class InstrumentDefMsg:
     The allowable low limit price for the trading day where every 1 unit corresponds to
     1e-9, i.e. 1/1,000,000,000 or 0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_low_limit_price
 
@@ -5430,7 +5430,7 @@ class InstrumentDefMsg:
     The differential value for price banding where every 1 unit corresponds to 1e-9,
     i.e. 1/1,000,000,000 or 0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_max_price_variation
 
@@ -5478,7 +5478,7 @@ class InstrumentDefMsg:
     The minimum price increment amount disseminated by the venue where every 1 unit
     corresponds to 1e-9, i.e. 1/1,000,000,000 or 0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_min_price_increment_amount
 
@@ -5526,7 +5526,7 @@ class InstrumentDefMsg:
     The strike price of the option where every 1 unit corresponds to 1e-9, i.e.
     1/1,000,000,000 or 0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_strike_price
 
@@ -5536,7 +5536,7 @@ class InstrumentDefMsg:
     """
     The instrument ID assigned by the publisher. May be the same as `instrument_id`.
 
-    See [Instrument identifiers](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers)
+    See [Instrument identifiers](https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers)
 
     """
 
@@ -5596,7 +5596,7 @@ class InstrumentDefMsg:
     """
     The `instrument_id` of the first underlying instrument.
 
-    See [Instrument identifiers](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers).
+    See [Instrument identifiers](https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers).
 
     """
 
@@ -5671,7 +5671,7 @@ class InstrumentDefMsg:
     """
     The numeric ID assigned to the leg instrument.
 
-    See [Instrument identifiers](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers).
+    See [Instrument identifiers](https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers).
 
     """
 
@@ -5703,7 +5703,7 @@ class InstrumentDefMsg:
     """
     The numeric ID of the leg instrument's underlying instrument.
 
-    See [Instrument identifiers](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers).
+    See [Instrument identifiers](https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers).
 
     """
 
@@ -6103,7 +6103,7 @@ class ImbalanceMsg:
     """
     The publisher ID assigned by Databento, which denotes the dataset and venue.
 
-    See `Publishers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#publishers-datasets-and-venues.
+    See `Publishers` https://databento.com/docs/conventions/common-fields-enums-types#publishers-datasets-and-venues.
 
     """
 
@@ -6111,7 +6111,7 @@ class ImbalanceMsg:
     """
     The numeric instrument ID.
 
-    See `Instrument identifiers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers.
+    See `Instrument identifiers` https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers.
 
     """
 
@@ -6125,8 +6125,8 @@ class ImbalanceMsg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -6144,8 +6144,8 @@ class ImbalanceMsg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -6169,7 +6169,7 @@ class ImbalanceMsg:
     The matching-engine-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
+    See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
 
     """
 
@@ -6178,7 +6178,7 @@ class ImbalanceMsg:
     The live gateway send timestamp expressed as the number of nanoseconds since the
     UNIX epoch. Returns `UNDEF_TIMESTAMP` when not set.
 
-    See `ts_out` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-out.
+    See `ts_out` https://databento.com/docs/conventions/common-fields-enums-types#ts-out.
 
     """
 
@@ -6210,7 +6210,7 @@ class ImbalanceMsg:
     The capture-server-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See [ts_recv](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv).
+    See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
 
     """
 
@@ -6233,7 +6233,7 @@ class ImbalanceMsg:
     The price at which the imbalance shares are calculated, where every 1 unit corresponds
     to 1e-9, i.e. 1/1,000,000,000 or 0.000000001. Will be `UNDEF_PRICE` when unused.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_ref_price
 
@@ -6276,7 +6276,7 @@ class ImbalanceMsg:
     The hypothetical auction-clearing price for both cross and continuous orders where every
     1 unit corresponds to 1e-9, i.e. 1/1,000,000,000 or 0.000000001. Will be `UNDEF_PRICE` when unused.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_cont_book_clr_price
 
@@ -6301,7 +6301,7 @@ class ImbalanceMsg:
     The hypothetical auction-clearing price for cross orders only where every 1 unit corresponds
     to 1e-9, i.e. 1/1,000,000,000 or 0.000000001. Will be `UNDEF_PRICE` when unused.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_auct_interest_clr_price
 
@@ -6327,7 +6327,7 @@ class ImbalanceMsg:
     in effect, where every 1 unit corresponds to 1e-9, i.e. 1/1,000,000,000 or 0.000000001.
     Will be `UNDEF_PRICE` when unused.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_ssr_filling_price
 
@@ -6353,7 +6353,7 @@ class ImbalanceMsg:
     where every 1 unit corresponds to 1e-9, i.e. 1/1,000,000,000 or 0.000000001.
     Will be `UNDEF_PRICE` when unused.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_ind_match_price
 
@@ -6378,7 +6378,7 @@ class ImbalanceMsg:
     Upper limit of the auction collar, where every 1 unit corresponds
     to 1e-9, i.e. 1/1,000,000,000 or 0.000000001. Will be `UNDEF_PRICE` when unused.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_upper_collar
 
@@ -6403,7 +6403,7 @@ class ImbalanceMsg:
     Upper limit of the auction collar, where every 1 unit corresponds
     to 1e-9, i.e. 1/1,000,000,000 or 0.000000001. Will be `UNDEF_PRICE` when unused.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_lower_collar
 
@@ -6451,7 +6451,7 @@ class ImbalanceMsg:
         The market side of the `total_imbalance_qty`. Can be **A**sk, **B**id, or **N**one.
         Will be **N**one when unused or not applicable.
 
-        See [Side](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#side).
+        See [Side](https://databento.com/docs/conventions/common-fields-enums-types#side).
 
         Returns
         -------
@@ -6489,7 +6489,7 @@ class ImbalanceMsg:
         """
         The side of the `unpaired_qty`. Will be **N**one when unused or not applicable.
 
-        See [Side](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#side).
+        See [Side](https://databento.com/docs/conventions/common-fields-enums-types#side).
 
         Returns
         -------
@@ -6568,7 +6568,7 @@ class StatMsg:
     """
     The publisher ID assigned by Databento, which denotes the dataset and venue.
 
-    See `Publishers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#publishers-datasets-and-venues.
+    See `Publishers` https://databento.com/docs/conventions/common-fields-enums-types#publishers-datasets-and-venues.
 
     """
 
@@ -6576,7 +6576,7 @@ class StatMsg:
     """
     The numeric instrument ID.
 
-    See `Instrument identifiers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers.
+    See `Instrument identifiers` https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers.
 
     """
 
@@ -6590,8 +6590,8 @@ class StatMsg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -6609,8 +6609,8 @@ class StatMsg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -6634,7 +6634,7 @@ class StatMsg:
     The matching-engine-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
+    See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
 
     """
 
@@ -6643,7 +6643,7 @@ class StatMsg:
     The live gateway send timestamp expressed as the number of nanoseconds since the
     UNIX epoch. Returns `UNDEF_TIMESTAMP` when not set.
 
-    See `ts_out` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-out.
+    See `ts_out` https://databento.com/docs/conventions/common-fields-enums-types#ts-out.
 
     """
 
@@ -6675,7 +6675,7 @@ class StatMsg:
     The capture-server-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See [ts_recv](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv).
+    See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
 
     """
 
@@ -6716,7 +6716,7 @@ class StatMsg:
     The value for price statistics where every 1 unit corresponds to 1e-9, i.e.
     1/1,000,000,000 or 0.000000001. Will be `UNDEF_PRICE` when unused.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_price
 
@@ -6740,7 +6740,7 @@ class StatMsg:
     The matching-engine-sending timestamp expressed as the number of nanoseconds before
     `ts_recv`.
 
-    See [ts_in_delta](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-in-delta).
+    See [ts_in_delta](https://databento.com/docs/conventions/common-fields-enums-types#ts-in-delta).
 
     """
 
@@ -6836,7 +6836,7 @@ class ErrorMsg:
     """
     The publisher ID assigned by Databento, which denotes the dataset and venue.
 
-    See `Publishers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#publishers-datasets-and-venues.
+    See `Publishers` https://databento.com/docs/conventions/common-fields-enums-types#publishers-datasets-and-venues.
 
     """
 
@@ -6844,7 +6844,7 @@ class ErrorMsg:
     """
     The numeric instrument ID.
 
-    See `Instrument identifiers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers.
+    See `Instrument identifiers` https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers.
 
     """
 
@@ -6858,8 +6858,8 @@ class ErrorMsg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -6877,8 +6877,8 @@ class ErrorMsg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -6902,7 +6902,7 @@ class ErrorMsg:
     The matching-engine-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
+    See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
 
     """
 
@@ -6911,7 +6911,7 @@ class ErrorMsg:
     The live gateway send timestamp expressed as the number of nanoseconds since the
     UNIX epoch. Returns `UNDEF_TIMESTAMP` when not set.
 
-    See `ts_out` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-out.
+    See `ts_out` https://databento.com/docs/conventions/common-fields-enums-types#ts-out.
 
     """
 
@@ -7015,7 +7015,7 @@ class SymbolMappingMsg:
     """
     The publisher ID assigned by Databento, which denotes the dataset and venue.
 
-    See `Publishers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#publishers-datasets-and-venues.
+    See `Publishers` https://databento.com/docs/conventions/common-fields-enums-types#publishers-datasets-and-venues.
 
     """
 
@@ -7023,7 +7023,7 @@ class SymbolMappingMsg:
     """
     The numeric instrument ID.
 
-    See `Instrument identifiers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers.
+    See `Instrument identifiers` https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers.
 
     """
 
@@ -7037,8 +7037,8 @@ class SymbolMappingMsg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -7056,8 +7056,8 @@ class SymbolMappingMsg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -7081,7 +7081,7 @@ class SymbolMappingMsg:
     The matching-engine-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
+    See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
 
     """
 
@@ -7090,7 +7090,7 @@ class SymbolMappingMsg:
     The live gateway send timestamp expressed as the number of nanoseconds since the
     UNIX epoch. Returns `UNDEF_TIMESTAMP` when not set.
 
-    See `ts_out` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-out.
+    See `ts_out` https://databento.com/docs/conventions/common-fields-enums-types#ts-out.
 
     """
 
@@ -7236,7 +7236,7 @@ class SystemMsg:
     """
     The publisher ID assigned by Databento, which denotes the dataset and venue.
 
-    See `Publishers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#publishers-datasets-and-venues.
+    See `Publishers` https://databento.com/docs/conventions/common-fields-enums-types#publishers-datasets-and-venues.
 
     """
 
@@ -7244,7 +7244,7 @@ class SystemMsg:
     """
     The numeric instrument ID.
 
-    See `Instrument identifiers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers.
+    See `Instrument identifiers` https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers.
 
     """
 
@@ -7258,8 +7258,8 @@ class SystemMsg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -7277,8 +7277,8 @@ class SystemMsg:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -7302,7 +7302,7 @@ class SystemMsg:
     The matching-engine-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
+    See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
 
     """
 
@@ -7311,7 +7311,7 @@ class SystemMsg:
     The live gateway send timestamp expressed as the number of nanoseconds since the
     UNIX epoch. Returns `UNDEF_TIMESTAMP` when not set.
 
-    See `ts_out` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-out.
+    See `ts_out` https://databento.com/docs/conventions/common-fields-enums-types#ts-out.
 
     """
 
@@ -7406,7 +7406,7 @@ class ErrorMsgV1:
     """
     The publisher ID assigned by Databento, which denotes the dataset and venue.
 
-    See `Publishers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#publishers-datasets-and-venues.
+    See `Publishers` https://databento.com/docs/conventions/common-fields-enums-types#publishers-datasets-and-venues.
 
     """
 
@@ -7414,7 +7414,7 @@ class ErrorMsgV1:
     """
     The numeric instrument ID.
 
-    See `Instrument identifiers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers.
+    See `Instrument identifiers` https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers.
 
     """
 
@@ -7428,8 +7428,8 @@ class ErrorMsgV1:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -7447,8 +7447,8 @@ class ErrorMsgV1:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -7472,7 +7472,7 @@ class ErrorMsgV1:
     The matching-engine-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
+    See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
 
     """
 
@@ -7481,7 +7481,7 @@ class ErrorMsgV1:
     The live gateway send timestamp expressed as the number of nanoseconds since the
     UNIX epoch. Returns `UNDEF_TIMESTAMP` when not set.
 
-    See `ts_out` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-out.
+    See `ts_out` https://databento.com/docs/conventions/common-fields-enums-types#ts-out.
 
     """
 
@@ -7617,7 +7617,7 @@ class InstrumentDefMsgV1:
     """
     The publisher ID assigned by Databento, which denotes the dataset and venue.
 
-    See `Publishers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#publishers-datasets-and-venues.
+    See `Publishers` https://databento.com/docs/conventions/common-fields-enums-types#publishers-datasets-and-venues.
 
     """
 
@@ -7625,7 +7625,7 @@ class InstrumentDefMsgV1:
     """
     The numeric instrument ID.
 
-    See `Instrument identifiers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers.
+    See `Instrument identifiers` https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers.
 
     """
 
@@ -7639,8 +7639,8 @@ class InstrumentDefMsgV1:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -7658,8 +7658,8 @@ class InstrumentDefMsgV1:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -7683,7 +7683,7 @@ class InstrumentDefMsgV1:
     The matching-engine-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
+    See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
 
     """
 
@@ -7692,7 +7692,7 @@ class InstrumentDefMsgV1:
     The live gateway send timestamp expressed as the number of nanoseconds since the
     UNIX epoch. Returns `UNDEF_TIMESTAMP` when not set.
 
-    See `ts_out` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-out.
+    See `ts_out` https://databento.com/docs/conventions/common-fields-enums-types#ts-out.
 
     """
 
@@ -7724,7 +7724,7 @@ class InstrumentDefMsgV1:
     The capture-server-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See [ts_recv](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv).
+    See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
 
     """
 
@@ -7747,7 +7747,7 @@ class InstrumentDefMsgV1:
     The minimum constant tick for the instrument where every 1 unit corresponds to 1e-9, i.e.
     1/1,000,000,000 or 0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_min_price_increment
 
@@ -7837,7 +7837,7 @@ class InstrumentDefMsgV1:
     The allowable high limit price for the trading day where every 1 unit corresponds to
     1e-9, i.e. 1/1,000,000,000 or 0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_high_limit_price
 
@@ -7862,7 +7862,7 @@ class InstrumentDefMsgV1:
     The allowable low limit price for the trading day where every 1 unit corresponds to
     1e-9, i.e. 1/1,000,000,000 or 0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_low_limit_price
 
@@ -7887,7 +7887,7 @@ class InstrumentDefMsgV1:
     The differential value for price banding where every 1 unit corresponds to 1e-9,
     i.e. 1/1,000,000,000 or 0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_max_price_variation
 
@@ -7911,7 +7911,7 @@ class InstrumentDefMsgV1:
     """
     The trading session settlement price on `trading_reference_date`.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_trading_reference_price
 
@@ -7959,7 +7959,7 @@ class InstrumentDefMsgV1:
     The minimum price increment amount disseminated by the venue where every 1 unit
     corresponds to 1e-9, i.e. 1/1,000,000,000 or 0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_min_price_increment_amount
 
@@ -8000,7 +8000,7 @@ class InstrumentDefMsgV1:
     """
     The `instrument_id` of the first underlying instrument.
 
-    See [Instrument identifiers](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers).
+    See [Instrument identifiers](https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers).
 
     """
 
@@ -8008,7 +8008,7 @@ class InstrumentDefMsgV1:
     """
     The instrument ID assigned by the publisher. May be the same as `instrument_id`.
 
-    See [Instrument identifiers](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers)
+    See [Instrument identifiers](https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers)
 
     """
 
@@ -8278,7 +8278,7 @@ class InstrumentDefMsgV1:
     The strike price of the option where every 1 unit corresponds to 1e-9, i.e.
     1/1,000,000,000 or 0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_strike_price
 
@@ -8444,7 +8444,7 @@ class StatMsgV1:
     """
     The publisher ID assigned by Databento, which denotes the dataset and venue.
 
-    See `Publishers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#publishers-datasets-and-venues.
+    See `Publishers` https://databento.com/docs/conventions/common-fields-enums-types#publishers-datasets-and-venues.
 
     """
 
@@ -8452,7 +8452,7 @@ class StatMsgV1:
     """
     The numeric instrument ID.
 
-    See `Instrument identifiers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers.
+    See `Instrument identifiers` https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers.
 
     """
 
@@ -8466,8 +8466,8 @@ class StatMsgV1:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -8485,8 +8485,8 @@ class StatMsgV1:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -8510,7 +8510,7 @@ class StatMsgV1:
     The matching-engine-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
+    See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
 
     """
 
@@ -8519,7 +8519,7 @@ class StatMsgV1:
     The live gateway send timestamp expressed as the number of nanoseconds since the
     UNIX epoch. Returns `UNDEF_TIMESTAMP` when not set.
 
-    See `ts_out` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-out.
+    See `ts_out` https://databento.com/docs/conventions/common-fields-enums-types#ts-out.
 
     """
 
@@ -8551,7 +8551,7 @@ class StatMsgV1:
     The capture-server-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See [ts_recv](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv).
+    See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
 
     """
 
@@ -8592,7 +8592,7 @@ class StatMsgV1:
     The value for price statistics where every 1 unit corresponds to 1e-9, i.e.
     1/1,000,000,000 or 0.000000001. Will be `UNDEF_PRICE` when unused.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_price
 
@@ -8616,7 +8616,7 @@ class StatMsgV1:
     The matching-engine-sending timestamp expressed as the number of nanoseconds before
     `ts_recv`.
 
-    See [ts_in_delta](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-in-delta).
+    See [ts_in_delta](https://databento.com/docs/conventions/common-fields-enums-types#ts-in-delta).
 
     """
 
@@ -8715,7 +8715,7 @@ class SymbolMappingMsgV1:
     """
     The publisher ID assigned by Databento, which denotes the dataset and venue.
 
-    See `Publishers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#publishers-datasets-and-venues.
+    See `Publishers` https://databento.com/docs/conventions/common-fields-enums-types#publishers-datasets-and-venues.
 
     """
 
@@ -8723,7 +8723,7 @@ class SymbolMappingMsgV1:
     """
     The numeric instrument ID.
 
-    See `Instrument identifiers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers.
+    See `Instrument identifiers` https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers.
 
     """
 
@@ -8737,8 +8737,8 @@ class SymbolMappingMsgV1:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -8756,8 +8756,8 @@ class SymbolMappingMsgV1:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -8781,7 +8781,7 @@ class SymbolMappingMsgV1:
     The matching-engine-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
+    See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
 
     """
 
@@ -8790,7 +8790,7 @@ class SymbolMappingMsgV1:
     The live gateway send timestamp expressed as the number of nanoseconds since the
     UNIX epoch. Returns `UNDEF_TIMESTAMP` when not set.
 
-    See `ts_out` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-out.
+    See `ts_out` https://databento.com/docs/conventions/common-fields-enums-types#ts-out.
 
     """
 
@@ -8908,7 +8908,7 @@ class SystemMsgV1:
     """
     The publisher ID assigned by Databento, which denotes the dataset and venue.
 
-    See `Publishers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#publishers-datasets-and-venues.
+    See `Publishers` https://databento.com/docs/conventions/common-fields-enums-types#publishers-datasets-and-venues.
 
     """
 
@@ -8916,7 +8916,7 @@ class SystemMsgV1:
     """
     The numeric instrument ID.
 
-    See `Instrument identifiers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers.
+    See `Instrument identifiers` https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers.
 
     """
 
@@ -8930,8 +8930,8 @@ class SystemMsgV1:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -8949,8 +8949,8 @@ class SystemMsgV1:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -8974,7 +8974,7 @@ class SystemMsgV1:
     The matching-engine-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
+    See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
 
     """
 
@@ -8983,7 +8983,7 @@ class SystemMsgV1:
     The live gateway send timestamp expressed as the number of nanoseconds since the
     UNIX epoch. Returns `UNDEF_TIMESTAMP` when not set.
 
-    See `ts_out` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-out.
+    See `ts_out` https://databento.com/docs/conventions/common-fields-enums-types#ts-out.
 
     """
 
@@ -9130,7 +9130,7 @@ class InstrumentDefMsgV2:
     """
     The publisher ID assigned by Databento, which denotes the dataset and venue.
 
-    See `Publishers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#publishers-datasets-and-venues.
+    See `Publishers` https://databento.com/docs/conventions/common-fields-enums-types#publishers-datasets-and-venues.
 
     """
 
@@ -9138,7 +9138,7 @@ class InstrumentDefMsgV2:
     """
     The numeric instrument ID.
 
-    See `Instrument identifiers` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers.
+    See `Instrument identifiers` https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers.
 
     """
 
@@ -9152,8 +9152,8 @@ class InstrumentDefMsgV2:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -9171,8 +9171,8 @@ class InstrumentDefMsgV2:
         This timestamp should be used for sorting records as well as indexing into any
         symbology data structure.
 
-        See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
-        See `ts_recv` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv.
+        See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
+        See `ts_recv` https://databento.com/docs/conventions/common-fields-enums-types#ts-recv.
 
         Returns
         -------
@@ -9196,7 +9196,7 @@ class InstrumentDefMsgV2:
     The matching-engine-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See `ts_event` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event.
+    See `ts_event` https://databento.com/docs/conventions/common-fields-enums-types#ts-event.
 
     """
 
@@ -9205,7 +9205,7 @@ class InstrumentDefMsgV2:
     The live gateway send timestamp expressed as the number of nanoseconds since the
     UNIX epoch. Returns `UNDEF_TIMESTAMP` when not set.
 
-    See `ts_out` https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-out.
+    See `ts_out` https://databento.com/docs/conventions/common-fields-enums-types#ts-out.
 
     """
 
@@ -9237,7 +9237,7 @@ class InstrumentDefMsgV2:
     The capture-server-received timestamp expressed as the number of nanoseconds
     since the UNIX epoch.
 
-    See [ts_recv](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv).
+    See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
 
     """
 
@@ -9260,7 +9260,7 @@ class InstrumentDefMsgV2:
     The minimum constant tick for the instrument where every 1 unit corresponds to 1e-9, i.e.
     1/1,000,000,000 or 0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_min_price_increment
 
@@ -9350,7 +9350,7 @@ class InstrumentDefMsgV2:
     The allowable high limit price for the trading day where every 1 unit corresponds to
     1e-9, i.e. 1/1,000,000,000 or 0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_high_limit_price
 
@@ -9375,7 +9375,7 @@ class InstrumentDefMsgV2:
     The allowable low limit price for the trading day where every 1 unit corresponds to
     1e-9, i.e. 1/1,000,000,000 or 0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_low_limit_price
 
@@ -9400,7 +9400,7 @@ class InstrumentDefMsgV2:
     The differential value for price banding where every 1 unit corresponds to 1e-9,
     i.e. 1/1,000,000,000 or 0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_max_price_variation
 
@@ -9424,7 +9424,7 @@ class InstrumentDefMsgV2:
     """
     The trading session settlement price on `trading_reference_date`.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_trading_reference_price
 
@@ -9472,7 +9472,7 @@ class InstrumentDefMsgV2:
     The minimum price increment amount disseminated by the venue where every 1 unit
     corresponds to 1e-9, i.e. 1/1,000,000,000 or 0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_min_price_increment_amount
 
@@ -9520,7 +9520,7 @@ class InstrumentDefMsgV2:
     The strike price of the option where every 1 unit corresponds to 1e-9, i.e.
     1/1,000,000,000 or 0.000000001.
 
-    See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
 
     See Also: pretty_strike_price
 
@@ -9538,7 +9538,7 @@ class InstrumentDefMsgV2:
     """
     The `instrument_id` of the first underlying instrument.
 
-    See [Instrument identifiers](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers).
+    See [Instrument identifiers](https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers).
 
     """
 
@@ -9546,7 +9546,7 @@ class InstrumentDefMsgV2:
     """
     The instrument ID assigned by the publisher. May be the same as `instrument_id`.
 
-    See [Instrument identifiers](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers)
+    See [Instrument identifiers](https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers)
 
     """
 

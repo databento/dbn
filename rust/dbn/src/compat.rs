@@ -100,13 +100,13 @@ pub struct InstrumentDefMsgV1 {
     /// The capture-server-received timestamp expressed as the number of nanoseconds
     /// since the UNIX epoch.
     ///
-    /// See [ts_recv](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv).
+    /// See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
     #[dbn(encode_order(0), index_ts, unix_nanos)]
     pub ts_recv: u64,
     /// The minimum constant tick for the instrument where every 1 unit corresponds to 1e-9, i.e.
     /// 1/1,000,000,000 or 0.000000001.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     #[dbn(fixed_price)]
     pub min_price_increment: i64,
     /// The multiplier to convert the venue's display price to the conventional price where every
@@ -130,24 +130,24 @@ pub struct InstrumentDefMsgV1 {
     /// The allowable high limit price for the trading day where every 1 unit corresponds to
     /// 1e-9, i.e. 1/1,000,000,000 or 0.000000001.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     #[dbn(fixed_price)]
     pub high_limit_price: i64,
     /// The allowable low limit price for the trading day where every 1 unit corresponds to
     /// 1e-9, i.e. 1/1,000,000,000 or 0.000000001.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     #[dbn(fixed_price)]
     pub low_limit_price: i64,
     /// The differential value for price banding where every 1 unit corresponds to 1e-9,
     /// i.e. 1/1,000,000,000 or 0.000000001.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     #[dbn(fixed_price)]
     pub max_price_variation: i64,
     /// The trading session settlement price on `trading_reference_date`.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     #[dbn(fixed_price)]
     pub trading_reference_price: i64,
     /// The contract size for each instrument, in combination with `unit_of_measure`, where every
@@ -157,7 +157,7 @@ pub struct InstrumentDefMsgV1 {
     /// The minimum price increment amount disseminated by the venue where every 1 unit
     /// corresponds to 1e-9, i.e. 1/1,000,000,000 or 0.000000001.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     #[dbn(fixed_price)]
     pub min_price_increment_amount: i64,
     /// The value used for price calculation in spread and leg pricing where every 1 unit
@@ -171,11 +171,11 @@ pub struct InstrumentDefMsgV1 {
     pub inst_attrib_value: i32,
     /// The `instrument_id` of the first underlying instrument.
     ///
-    /// See [Instrument identifiers](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers).
+    /// See [Instrument identifiers](https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers).
     pub underlying_id: u32,
     /// The instrument ID assigned by the publisher. May be the same as `instrument_id`.
     ///
-    /// See [Instrument identifiers](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers)
+    /// See [Instrument identifiers](https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers)
     #[dbn(field_id = RAW_INSTRUMENT_ID_V1)]
     pub raw_instrument_id: u32,
     /// The implied book depth on the price level data feed.
@@ -280,7 +280,7 @@ pub struct InstrumentDefMsgV1 {
     /// The strike price of the option where every 1 unit corresponds to 1e-9, i.e.
     /// 1/1,000,000,000 or 0.000000001.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     #[dbn(fixed_price)]
     pub strike_price: i64,
     #[doc(hidden)]
@@ -343,7 +343,7 @@ pub struct StatMsgV1 {
     /// The capture-server-received timestamp expressed as the number of nanoseconds
     /// since the UNIX epoch.
     ///
-    /// See [ts_recv](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv).
+    /// See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
     #[dbn(encode_order(0), index_ts, unix_nanos)]
     pub ts_recv: u64,
     /// The reference timestamp of the statistic value expressed as the number of
@@ -355,7 +355,7 @@ pub struct StatMsgV1 {
     /// 1/1,000,000,000 or 0.000000001. Will be [`UNDEF_PRICE`](crate::UNDEF_PRICE)
     /// when unused.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     #[dbn(fixed_price)]
     pub price: i64,
     /// The value for non-price statistics. Will be [`UNDEF_STAT_QUANTITY`](crate::UNDEF_STAT_QUANTITY)
@@ -367,7 +367,7 @@ pub struct StatMsgV1 {
     /// The matching-engine-sending timestamp expressed as the number of nanoseconds before
     /// `ts_recv`.
     ///
-    /// See [ts_in_delta](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-in-delta).
+    /// See [ts_in_delta](https://databento.com/docs/conventions/common-fields-enums-types#ts-in-delta).
     pub ts_in_delta: i32,
     /// The type of statistic value contained in the message. Refer to the
     /// [`StatType`](crate::enums::StatType) enum for possible variants.
@@ -462,13 +462,13 @@ pub struct InstrumentDefMsgV2 {
     /// The capture-server-received timestamp expressed as the number of nanoseconds
     /// since the UNIX epoch.
     ///
-    /// See [ts_recv](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-recv).
+    /// See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
     #[dbn(encode_order(0), index_ts, unix_nanos)]
     pub ts_recv: u64,
     /// The minimum constant tick for the instrument where every 1 unit corresponds to 1e-9, i.e.
     /// 1/1,000,000,000 or 0.000000001.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     #[dbn(fixed_price)]
     pub min_price_increment: i64,
     /// The multiplier to convert the venue's display price to the conventional price where every
@@ -492,24 +492,24 @@ pub struct InstrumentDefMsgV2 {
     /// The allowable high limit price for the trading day where every 1 unit corresponds to
     /// 1e-9, i.e. 1/1,000,000,000 or 0.000000001.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     #[dbn(fixed_price)]
     pub high_limit_price: i64,
     /// The allowable low limit price for the trading day where every 1 unit corresponds to
     /// 1e-9, i.e. 1/1,000,000,000 or 0.000000001.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     #[dbn(fixed_price)]
     pub low_limit_price: i64,
     /// The differential value for price banding where every 1 unit corresponds to 1e-9,
     /// i.e. 1/1,000,000,000 or 0.000000001.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     #[dbn(fixed_price)]
     pub max_price_variation: i64,
     /// The trading session settlement price on `trading_reference_date`.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     #[dbn(fixed_price)]
     pub trading_reference_price: i64,
     /// The contract size for each instrument, in combination with `unit_of_measure`, where every
@@ -519,7 +519,7 @@ pub struct InstrumentDefMsgV2 {
     /// The minimum price increment amount disseminated by the venue where every 1 unit
     /// corresponds to 1e-9, i.e. 1/1,000,000,000 or 0.000000001.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     #[dbn(fixed_price)]
     pub min_price_increment_amount: i64,
     /// The value used for price calculation in spread and leg pricing where every 1 unit
@@ -529,7 +529,7 @@ pub struct InstrumentDefMsgV2 {
     /// The strike price of the option where every 1 unit corresponds to 1e-9, i.e.
     /// 1/1,000,000,000 or 0.000000001.
     ///
-    /// See [Prices](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#prices).
+    /// See [Prices](https://databento.com/docs/conventions/common-fields-enums-types#prices).
     #[dbn(encode_order(46), fixed_price)]
     pub strike_price: i64,
     /// Venue-specific instrument attributes.
@@ -539,11 +539,11 @@ pub struct InstrumentDefMsgV2 {
     pub inst_attrib_value: i32,
     /// The `instrument_id` of the first underlying instrument.
     ///
-    /// See [Instrument identifiers](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers).
+    /// See [Instrument identifiers](https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers).
     pub underlying_id: u32,
     /// The instrument ID assigned by the publisher. May be the same as `instrument_id`.
     ///
-    /// See [Instrument identifiers](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers)
+    /// See [Instrument identifiers](https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers)
     #[dbn(field_id = RAW_INSTRUMENT_ID_V1)]
     pub raw_instrument_id: u32,
     /// The implied book depth on the price level data feed.

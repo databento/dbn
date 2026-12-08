@@ -15,12 +15,14 @@ pub mod layouts;
 #[cfg(test)]
 mod layouts_tests;
 mod methods;
-mod offsets;
+mod rec;
 mod records;
+mod resolved_ref;
 pub mod types;
 
-pub use offsets::*;
+pub use rec::Ref;
 pub use records::*;
+pub use resolved_ref::ResolvedRef;
 
 /// The DBN version of this module.
 pub const DBN_VERSION: u8 = 4;
@@ -52,16 +54,16 @@ pub struct RecordHeader {
     pub rtype: u16,
     /// The publisher ID assigned by Databento, which denotes the dataset and venue.
     ///
-    /// See [Publishers](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#publishers-datasets-and-venues).
+    /// See [Publishers](https://databento.com/docs/conventions/common-fields-enums-types#publishers-datasets-and-venues).
     pub publisher_id: u16,
     /// Reserved for future use. Always zero.
     _reserved: [u8; 2],
-    /// The numeric instrument ID. See [Instrument identifiers](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#instrument-identifiers).
+    /// The numeric instrument ID. See [Instrument identifiers](https://databento.com/docs/conventions/common-fields-enums-types#instrument-identifiers).
     pub instrument_id: u64,
     /// The matching-engine-received timestamp expressed as the number of nanoseconds
     /// since the UNIX epoch.
     ///
-    /// See [ts_event](https://databento.com/docs/standards-and-conventions/common-fields-enums-types#ts-event).
+    /// See [ts_event](https://databento.com/docs/conventions/common-fields-enums-types#ts-event).
     pub ts_event: u64,
 }
 

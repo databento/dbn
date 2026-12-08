@@ -1,6 +1,8 @@
+use std::sync::Arc;
+
 use super::pre_v4;
 use crate::{
-    layout::{window, FieldDef, RecordLayout, StreamLayout},
+    layout::{window, FieldDef, LayoutIndex, RecordLayout, StreamLayout},
     v3,
     v4::{
         self,
@@ -47,6 +49,7 @@ fn v3_only_fields(v3: &[RecordLayout], rtype: u16) -> Vec<(&FieldDef, &str)> {
 pub struct Upgrader {
     plans: Vec<UpgradePlan>,
     unplanned_rtypes: Vec<u16>,
+    layout_index: Arc<LayoutIndex>,
 }
 
 impl Upgrader {
@@ -68,10 +71,17 @@ impl Upgrader {
                 unplanned_rtypes.push(src.rtype)
             }
         }
+        let layout_index = LayoutIndex::new(dst, v4::layouts::default_layout())
+            .expect("upgrade layouts declare every required field");
         Self {
             plans,
             unplanned_rtypes,
+            layout_index: Arc::new(layout_index),
         }
+    }
+
+    pub(crate) fn layout_index(&self) -> &Arc<LayoutIndex> {
+        &self.layout_index
     }
 
     // Returns the upgraded record's size, or `None` if `dst` is too short to hold it
@@ -647,7 +657,7 @@ mod tests {
     #[test]
     fn the_upgrade_layout_labels_v3_only_fields() {
         let upgraded = upgrade_layout(false, None);
-        let index = LayoutIndex::new(&upgraded, v4::layouts::default_layout());
+        let index = LayoutIndex::new(&upgraded, v4::layouts::default_layout()).unwrap();
         let field = index
             .field_by_name(rtype::INSTRUMENT_DEF, "user_defined_instrument")
             .unwrap();

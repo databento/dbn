@@ -66,6 +66,12 @@ pub(crate) fn validate(layout: &StreamLayout, symbol_cstr_len: u16) -> crate::Re
             true,
             layout,
         )?;
+        if rec.record_size() % 8 != 0 {
+            return Err(err(
+                &rec.name,
+                "record size with extensions not a multiple of 8",
+            ));
+        }
         for &(f, name) in crate::v4::layouts::required_fields(rec.rtype) {
             let Some(def) = rec
                 .field_defs
@@ -341,6 +347,28 @@ mod tests {
     #[test]
     fn a_layout_with_required_fields_is_valid() {
         validate_for_metadata(&definition_layout(SYMBOL_WIDTH), SYMBOL_WIDTH, false).unwrap();
+    }
+
+    #[test]
+    fn extensions_must_end_on_an_8_byte_boundary() {
+        let mut sb = StreamLayoutBuilder::new(1, SYMBOL_WIDTH);
+        let mut r = sb.layout_of::<TradeMsg>(rtype::MBP_0);
+        r.finish_base();
+        r.field(fields::SALE_CONDITION, "sale_condition");
+        r.finish();
+        let mut layout = sb.build().unwrap();
+        validate(&layout, SYMBOL_WIDTH).unwrap();
+
+        let rec = &mut layout.record_layouts[0];
+        assert!(rec.field_defs.last().unwrap().is_padding());
+        rec.field_defs.pop();
+        rec.field_names.pop();
+        let err = validate(&layout, SYMBOL_WIDTH).unwrap_err();
+        assert!(
+            err.to_string()
+                .contains("with extensions not a multiple of 8"),
+            "{err}"
+        );
     }
 
     #[test]

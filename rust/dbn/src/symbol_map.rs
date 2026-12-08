@@ -45,7 +45,7 @@ use crate::{
 /// # Ok::<(), dbn::Error>(())
 /// ```
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct TsSymbolMap(HashMap<u32, SymbolIntervals>);
+pub struct TsSymbolMap(HashMap<u64, SymbolIntervals>);
 
 /// An instrument ID's intervals within a [`TsSymbolMap`], sorted by start.
 #[derive(Default)]
@@ -105,7 +105,7 @@ pub struct SymbolInterval {
 /// # Ok::<(), dbn::Error>(())
 /// ```
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct PitSymbolMap(HashMap<u32, String>);
+pub struct PitSymbolMap(HashMap<u64, String>);
 
 /// Retrieves a symbol mapping for a DBN record. Implemented by both
 /// [`TsSymbolMap`] and [`PitSymbolMap`], allowing code to be generic over the
@@ -140,7 +140,7 @@ impl TsSymbolMap {
     /// # Errors
     /// This function returns an error if neither stype_in or stype_out are
     /// [`SType::InstrumentId`](crate::SType::InstrumentId). It will also return an
-    /// error if it can't parse a symbol into `u32` instrument ID.
+    /// error if it can't parse a symbol into a `u64` instrument ID.
     pub fn from_metadata(metadata: &Metadata) -> crate::Result<Self> {
         Self::try_from(metadata)
     }
@@ -155,7 +155,7 @@ impl TsSymbolMap {
     /// This function returns an error if `start_ts` comes after `end_ts`.
     pub fn insert(
         &mut self,
-        instrument_id: u32,
+        instrument_id: u64,
         start_ts: u64,
         end_ts: u64,
         symbol: impl Into<String>,
@@ -219,7 +219,7 @@ impl TsSymbolMap {
         interval: &metadata::SymbolInterval,
         is_inverse: bool,
     ) -> crate::Result<()> {
-        let (iid, symbol) = interval_entry(interval, is_inverse)?;
+        let (iid, symbol) = interval_entry(interval, is_inverse);
         self.insert(iid, interval.start_ts, interval.end_ts, symbol)
     }
 
@@ -256,7 +256,7 @@ impl TsSymbolMap {
     /// Returns the symbol mapping for the given timestamp, expressed as the number of
     /// nanoseconds since the UNIX epoch, and instrument ID. Returns `None` if no mapping
     /// exists.
-    pub fn get_for_ts(&self, ts: u64, instrument_id: u32) -> Option<&String> {
+    pub fn get_for_ts(&self, ts: u64, instrument_id: u64) -> Option<&String> {
         let SymbolIntervals { intervals, hint } = self.0.get(&instrument_id)?;
         // helper to check the interval at index `i` for `ts`
         let includes_ts = |i: usize| {
@@ -285,7 +285,7 @@ impl TsSymbolMap {
     /// Returns the symbol mapping for the start of the given UTC date and instrument ID.
     /// Returns `None` if no mapping exists.
     #[deprecated(since = "0.72.0", note = "Use `get_for_ts()` instead")]
-    pub fn get(&self, date: time::Date, instrument_id: u32) -> Option<&String> {
+    pub fn get(&self, date: time::Date, instrument_id: u64) -> Option<&String> {
         self.get_for_ts(date_to_ts(date), instrument_id)
     }
 
@@ -323,7 +323,7 @@ impl TsSymbolMap {
             .map(|end| end.unix_timestamp_nanos() as u64)
             .unwrap_or(u64::MAX);
         self.insert(
-            symbol_mapping.instrument_id() as u32,
+            symbol_mapping.instrument_id(),
             start_ts,
             end_ts,
             symbol_mapping.stype_out_symbol()?,
@@ -331,7 +331,7 @@ impl TsSymbolMap {
     }
 
     /// Returns a reference to the inner map of each instrument ID's intervals.
-    pub fn inner(&self) -> &HashMap<u32, SymbolIntervals> {
+    pub fn inner(&self) -> &HashMap<u64, SymbolIntervals> {
         &self.0
     }
 
@@ -342,7 +342,7 @@ impl TsSymbolMap {
     /// non-overlapping, and
     /// equality relies on adjacent intervals having different symbols. Modifications
     /// must preserve this.
-    pub fn inner_mut(&mut self) -> &mut HashMap<u32, SymbolIntervals> {
+    pub fn inner_mut(&mut self) -> &mut HashMap<u64, SymbolIntervals> {
         &mut self.0
     }
 }
@@ -387,7 +387,7 @@ impl fmt::Debug for SymbolIntervals {
 impl SymbolIndex for TsSymbolMap {
     fn get_for_rec<R: Record>(&self, record: &R) -> Option<&String> {
         // A null timestamp is `u64::MAX`, which no half-open interval contains
-        self.get_for_ts(record.raw_index_ts(), record.instrument_id() as u32)
+        self.get_for_ts(record.raw_index_ts(), record.instrument_id())
     }
 }
 
@@ -405,7 +405,7 @@ impl TryFrom<&Metadata> for TsSymbolMap {
                 let iid = mapping
                     .raw_symbol
                     .parse()
-                    .map_err(|_| crate::Error::conversion::<u32>(mapping.raw_symbol.clone()))?;
+                    .map_err(|_| crate::Error::conversion::<u64>(mapping.raw_symbol.clone()))?;
                 for interval in mapping.intervals.iter() {
                     // handle old symbology format
                     if interval.symbol.is_empty() {
@@ -429,7 +429,7 @@ impl TryFrom<&Metadata> for TsSymbolMap {
                     let iid = interval
                         .symbol
                         .parse()
-                        .map_err(|_| crate::Error::conversion::<u32>(interval.symbol.clone()))?;
+                        .map_err(|_| crate::Error::conversion::<u64>(interval.symbol.clone()))?;
                     res.insert(
                         iid,
                         date_to_ts(interval.start_date),
@@ -465,7 +465,7 @@ impl PitSymbolMap {
     /// # Errors
     /// This function returns an error if neither stype_in or stype_out are
     /// [`SType::InstrumentId`](crate::SType::InstrumentId). It will also return an
-    /// error if it can't parse a symbol into `u32` instrument ID or if `date` is
+    /// error if it can't parse a symbol into a `u64` instrument ID or if `date` is
     /// outside the query range of the metadata.
     pub fn from_metadata(metadata: &Metadata, date: time::Date) -> crate::Result<Self> {
         let is_inverse = metadata.is_inverse()?;
@@ -484,7 +484,7 @@ impl PitSymbolMap {
             .iter()
             .filter(|interval| interval.start_ts <= ts && ts < interval.end_ts)
         {
-            let (iid, symbol) = interval_entry(interval, is_inverse)?;
+            let (iid, symbol) = interval_entry(interval, is_inverse);
             res.insert(iid, symbol.to_owned());
         }
         for mapping in metadata.mappings.iter() {
@@ -499,14 +499,14 @@ impl PitSymbolMap {
                 }
                 if is_inverse {
                     let iid = mapping.raw_symbol.parse().map_err(|_| {
-                        crate::Error::conversion::<u32>(mapping.raw_symbol.as_str())
+                        crate::Error::conversion::<u64>(mapping.raw_symbol.as_str())
                     })?;
                     res.insert(iid, interval.symbol.clone());
                 } else {
                     let iid = interval
                         .symbol
                         .parse()
-                        .map_err(|_| crate::Error::conversion::<u32>(interval.symbol.as_str()))?;
+                        .map_err(|_| crate::Error::conversion::<u64>(interval.symbol.as_str()))?;
                     res.insert(iid, mapping.raw_symbol.clone());
                 }
             }
@@ -538,10 +538,8 @@ impl PitSymbolMap {
         symbol_mapping: &S,
     ) -> crate::Result<()> {
         let stype_out_symbol = symbol_mapping.stype_out_symbol()?;
-        self.0.insert(
-            symbol_mapping.instrument_id() as u32,
-            stype_out_symbol.to_owned(),
-        );
+        self.0
+            .insert(symbol_mapping.instrument_id(), stype_out_symbol.to_owned());
         Ok(())
     }
 
@@ -555,29 +553,29 @@ impl PitSymbolMap {
     ) -> crate::Result<()> {
         let raw_symbol = instrument_def.raw_symbol()?;
         self.0
-            .insert(instrument_def.instrument_id() as u32, raw_symbol.to_owned());
+            .insert(instrument_def.instrument_id(), raw_symbol.to_owned());
         Ok(())
     }
 
     /// Returns a reference to the mapping for the given instrument ID.
-    pub fn get(&self, instrument_id: u32) -> Option<&String> {
+    pub fn get(&self, instrument_id: u64) -> Option<&String> {
         self.0.get(&instrument_id)
     }
 
     /// Returns a reference to the inner map.
-    pub fn inner(&self) -> &HashMap<u32, String> {
+    pub fn inner(&self) -> &HashMap<u64, String> {
         &self.0
     }
 
     /// Returns a mutable reference to the inner map.
-    pub fn inner_mut(&mut self) -> &mut HashMap<u32, String> {
+    pub fn inner_mut(&mut self) -> &mut HashMap<u64, String> {
         &mut self.0
     }
 }
 
 impl SymbolIndex for PitSymbolMap {
     fn get_for_rec<R: Record>(&self, record: &R) -> Option<&String> {
-        self.get(record.instrument_id() as u32)
+        self.get(record.instrument_id())
     }
 }
 
@@ -589,10 +587,10 @@ impl<R: HasRType> std::ops::Index<&R> for TsSymbolMap {
     }
 }
 
-impl std::ops::Index<&(time::Date, u32)> for TsSymbolMap {
+impl std::ops::Index<&(time::Date, u64)> for TsSymbolMap {
     type Output = String;
 
-    fn index(&self, index: &(time::Date, u32)) -> &Self::Output {
+    fn index(&self, index: &(time::Date, u64)) -> &Self::Output {
         self.get_for_ts(date_to_ts(index.0), index.1)
             .expect("symbol mapping for date and instrument ID")
     }
@@ -606,28 +604,23 @@ impl<R: HasRType> std::ops::Index<&R> for PitSymbolMap {
     }
 }
 
-impl std::ops::Index<u32> for PitSymbolMap {
+impl std::ops::Index<u64> for PitSymbolMap {
     type Output = String;
 
-    fn index(&self, instrument_id: u32) -> &Self::Output {
+    fn index(&self, instrument_id: u64) -> &Self::Output {
         self.get(instrument_id)
             .expect("symbol mapping for instrument ID")
     }
 }
 
 /// Returns the instrument ID and symbol a symbol map stores for `interval`.
-fn interval_entry(
-    interval: &metadata::SymbolInterval,
-    is_inverse: bool,
-) -> crate::Result<(u32, &str)> {
-    let iid = u32::try_from(interval.instrument_id)
-        .map_err(|_| Error::conversion::<u32>(interval.instrument_id))?;
+fn interval_entry(interval: &metadata::SymbolInterval, is_inverse: bool) -> (u64, &str) {
     let symbol = if is_inverse {
         &interval.stype_out_symbol
     } else {
         &interval.stype_in_symbol
     };
-    Ok((iid, symbol))
+    (interval.instrument_id, symbol)
 }
 
 pub(crate) fn date_to_ts(date: time::Date) -> u64 {
@@ -1190,6 +1183,36 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn test_instrument_id_above_u32_max() {
+        let date = date!(2023 - 07 - 03);
+        let ts = date_to_ts(date);
+        let [low, high] = [0, 1 << 32].map(|iid_offset| {
+            let mut trade = crate::test_utils::trade_v4();
+            trade.hd.instrument_id += iid_offset;
+            trade.ts_recv = ts;
+            trade
+        });
+        let mut metadata = metadata_w_mappings();
+        metadata.upgrade(VersionUpgradePolicy::UpgradeToV4);
+        for (rec, symbol) in [(&low, "ESU3"), (&high, "NQU3")] {
+            metadata.intervals.push(metadata::SymbolInterval {
+                start_ts: ts,
+                end_ts: date_to_ts(date.next_day().unwrap()),
+                instrument_id: rec.hd.instrument_id,
+                stype_in_symbol: symbol.to_owned(),
+                stype_out_symbol: rec.hd.instrument_id.to_string(),
+            });
+        }
+
+        let ts_map = metadata.symbol_map().unwrap();
+        assert_eq!(ts_map[&low], "ESU3");
+        assert_eq!(ts_map[&high], "NQU3");
+        let pit_map = metadata.symbol_map_for_date(date).unwrap();
+        assert_eq!(pit_map[&low], "ESU3");
+        assert_eq!(pit_map[&high], "NQU3");
+    }
+
+    #[test]
     fn test_other_stype_errors() {
         let mut target = metadata_w_mappings();
         target.stype_out = SType::RawSymbol;
@@ -1383,7 +1406,7 @@ pub(crate) mod tests {
         let mut target = TsSymbolMap::new();
         let mut per_hour = HashMap::new();
         for _ in 0..500 {
-            let iid = next(3) as u32;
+            let iid = next(3);
             let start_hour = next(400);
             let end_hour = start_hour + 1 + next(120);
             let symbol = symbols[next(3) as usize];

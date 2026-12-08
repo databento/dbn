@@ -207,13 +207,13 @@ jobs:
             target
           key: ${{ runner.os }}-miri-cargo-${{ hashFiles('Cargo.lock') }}
 
-      # Only the soundness target: Miri cannot execute zstd's C code or I/O.
+      # Only the soundness targets: Miri cannot execute zstd's C code or I/O.
       # Both aliasing models run because they detect different things
       - name: Miri - stacked borrows
-        run: cargo "+$MIRI_TOOLCHAIN" miri test --manifest-path rust/dbn/Cargo.toml --test soundness
+        run: cargo "+$MIRI_TOOLCHAIN" miri test --manifest-path rust/dbn/Cargo.toml --test soundness --test v4_ref_soundness
         env:
           MIRIFLAGS: -Zmiri-strict-provenance
       - name: Miri - tree borrows
-        run: cargo "+$MIRI_TOOLCHAIN" miri test --manifest-path rust/dbn/Cargo.toml --test soundness
+        run: cargo "+$MIRI_TOOLCHAIN" miri test --manifest-path rust/dbn/Cargo.toml --test soundness --test v4_ref_soundness
         env:
           MIRIFLAGS: -Zmiri-strict-provenance -Zmiri-tree-borrows

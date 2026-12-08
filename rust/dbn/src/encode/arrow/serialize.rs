@@ -8,8 +8,9 @@ use std::{collections::HashMap, ffi::c_char, sync::Arc};
 
 use arrow::array::{
     ArrayRef, ArrowPrimitiveType, Float64Array, Int64Array, PrimitiveArray, StringArray,
-    StringBuilder, TimestampNanosecondArray, UInt8Array,
+    TimestampNanosecondArray, UInt8Array,
 };
+use arrow::buffer::OffsetBuffer;
 use arrow::datatypes::{
     DataType, Field, Float32Type, Float64Type, Int16Type, Int32Type, Int64Type, Int8Type, Schema,
     SchemaRef, TimeUnit, UInt16Type, UInt32Type, UInt64Type, UInt8Type,
@@ -319,16 +320,14 @@ impl ArrowField<c_char> for CChar {
 }
 
 fn c_char_column<R>(rows: &[R], get: impl Fn(&R) -> u8) -> ArrayRef {
-    let mut builder = StringBuilder::with_capacity(rows.len(), rows.len());
-    for row in rows {
-        let byte = [get(row)];
-        if byte[0] == 0 || !byte[0].is_ascii() {
-            builder.append_value("");
-        } else {
-            builder.append_value(std::str::from_utf8(&byte).unwrap_or(""));
-        }
-    }
-    Arc::new(builder.finish())
+    // Read each row once since a batch of wide rows doesn't fit in cache, then build
+    // the offsets and values from the dense bytes
+    let mut values: Vec<u8> = rows.iter().map(get).collect();
+    let is_char = |byte: &u8| *byte != 0 && byte.is_ascii();
+    let lengths = values.iter().map(|byte| usize::from(is_char(byte)));
+    let offsets = OffsetBuffer::from_lengths(lengths);
+    values.retain(is_char);
+    Arc::new(StringArray::new(offsets, values.into(), None))
 }
 
 #[cfg(all(test, feature = "zstd"))]

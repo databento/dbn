@@ -29,7 +29,7 @@ use crate::encode::PyFileLike;
 pub struct Transcoder(SyncWrapper<Box<dyn Transcode + Send>>);
 
 pub type PySymbolIntervalMap<'py> =
-    HashMap<u32, Vec<(Bound<'py, PyDate>, Bound<'py, PyDate>, String)>>;
+    HashMap<u64, Vec<(Bound<'py, PyDate>, Bound<'py, PyDate>, String)>>;
 
 #[pymethods]
 impl Transcoder {
