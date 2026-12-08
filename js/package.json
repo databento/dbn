@@ -7,6 +7,9 @@
     "type": "git",
     "url": "git+https://github.com/databento/dbn.git"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "main": "index.js",
   "types": "index.d.ts",
   "files": [
