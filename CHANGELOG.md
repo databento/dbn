@@ -10,6 +10,15 @@
     or `None` if the record's stream doesn't declare it
   - Added `databento_dbn.v4` with a `RecordV4` subclass for each record type, such as
     `v4.TradeMsg`, for `isinstance` checks. Records of other rtypes are `RecordV4`
+- Added `DbnV4Decoder_set_skip_framing_records()` to the C API for changing whether
+  `DbnV4Decoder` skips framing records, such as record group headers, at any point in
+  a stream
+- Added `DbnFsm::set_skip_framing_records()`, previously only available through
+  `DbnFsmBuilder::skip_framing_records()`
+
+### Breaking changes
+- Removed `passthrough_framing_records` from `DbnV4DecoderOptions` in the C API in
+  favor of `DbnV4Decoder_set_skip_framing_records()`
 
 ### Bug fixes
 - Fixed Python `pretty_` timestamp attributes raising a `ValueError` when pandas isn't

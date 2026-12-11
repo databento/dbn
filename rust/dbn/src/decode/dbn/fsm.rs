@@ -317,7 +317,9 @@ impl<H: DecodeHeader> DbnFsm<H> {
         );
     }
 
-    pub(crate) fn set_skip_framing_records(&mut self, skip_framing_records: bool) {
+    /// Sets whether to skip DBN version 4 framing records, such as record group headers,
+    /// instead of returning them as records. Defaults to `true`.
+    pub fn set_skip_framing_records(&mut self, skip_framing_records: bool) {
         self.skip_framing_records = skip_framing_records;
     }
 

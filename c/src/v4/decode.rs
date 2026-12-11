@@ -47,9 +47,6 @@ pub struct V4DecoderOptions {
     /// The initial buffer size in bytes, or 0 to use the default. Both
     /// `DbnV4Decoder_space` and `DbnV4Decoder_write_all` grow the buffer as needed.
     pub buffer_size: usize,
-    /// Whether to return framing records, such as record group headers, from
-    /// `DbnV4Decoder_process_many` instead of skipping them.
-    pub passthrough_framing_records: bool,
 }
 
 /// One symbol interval: the symbols an instrument ID maps to from `start_ts` until
@@ -115,8 +112,7 @@ pub unsafe extern "C" fn DbnV4Decoder_create(
         .header::<RecordHeader>()
         .upgrade_policy(upgrade_policy)
         .ts_out(options.ts_out)
-        .skip_metadata(options.skip_metadata)
-        .skip_framing_records(!options.passthrough_framing_records);
+        .skip_metadata(options.skip_metadata);
     if options.buffer_size != 0 {
         builder = builder.buffer_size(options.buffer_size);
     }
@@ -132,6 +128,22 @@ pub unsafe extern "C" fn DbnV4Decoder_create(
             decoded_metadata: None,
         })),
         Err(_) => write_decoder_error(error, DecoderError::IncompatiblePolicyAndVersion),
+    }
+}
+
+/// Sets whether `DbnV4Decoder_process_many` skips framing records, such as record group
+/// headers, instead of returning them. Defaults to `true`. Takes effect from the next
+/// call to `DbnV4Decoder_process_many`.
+///
+/// # Safety
+/// Verifies `decoder` is not null.
+#[no_mangle]
+pub unsafe extern "C" fn DbnV4Decoder_set_skip_framing_records(
+    decoder: *mut V4Decoder,
+    skip_framing_records: bool,
+) {
+    if let Some(decoder) = decoder.as_mut() {
+        decoder.fsm.set_skip_framing_records(skip_framing_records);
     }
 }
 
@@ -339,7 +351,7 @@ pub unsafe extern "C" fn DbnMetadata_interval(
 }
 
 /// Parses the record group header framing record of `len` bytes at `data`, as
-/// `DbnV4Decoder_process_many` returns it with `passthrough_framing_records`. Returns
+/// `DbnV4Decoder_process_many` returns it when not skipping framing records. Returns
 /// null if it isn't a valid record group header. The result must be freed with
 /// `DbnRecordGroup_free`.
 ///
