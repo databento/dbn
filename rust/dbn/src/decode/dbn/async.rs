@@ -910,7 +910,7 @@ where
     ///
     /// # Errors
     /// This function will return an error if it is unable to parse the metadata or the
-    /// input is encoded in a newere version of DBN.
+    /// input is encoded in a newer version of DBN.
     ///
     /// # Cancel safety
     /// This method is cancel safe. It can be used within a `tokio::select!` statement
@@ -966,7 +966,7 @@ where
 ///
 /// # Errors
 /// This function will return an error if it is unable to parse the metadata or the
-/// input is encoded in a newere version of DBN.
+/// input is encoded in a newer version of DBN.
 ///
 /// # Cancel safety
 /// This method is cancel safe. It can be used within a `tokio::select!` statement
