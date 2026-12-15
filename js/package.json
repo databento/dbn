@@ -1,11 +1,14 @@
 {
   "name": "@databento/dbn",
-  "version": "0.77.0",
+  "version": "0.78.0",
   "description": "Node.js library written in Rust for working with Databento Binary Encoding (DBN)",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/databento/dbn.git"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "main": "index.js",
   "types": "index.d.ts",

@@ -1,4 +1,8 @@
-use std::{collections::HashMap, io, num::NonZeroU64};
+use std::{
+    collections::HashMap,
+    io::{self, BufRead},
+    num::NonZeroU64,
+};
 
 use pyo3::{
     intern,
@@ -8,10 +12,13 @@ use pyo3::{
 };
 
 use crate::{
-    decode::{DbnMetadata, DynDecoder},
+    decode::{
+        dbn::{dbn_version_of, fsm::DbnFsm, v4::Decoder as V4Decoder},
+        DbnMetadata, DynDecoder, DynReader,
+    },
     encode::dbn::MetadataEncoder,
     enums::{SType, Schema},
-    MappingInterval, Metadata, SymbolInterval, SymbolMapping, VersionUpgradePolicy,
+    v4, MappingInterval, Metadata, SymbolInterval, SymbolMapping, VersionUpgradePolicy,
 };
 
 use super::{py_to_time_date, to_py_err};
@@ -105,7 +112,19 @@ impl Metadata {
         data: &Bound<PyBytes>,
         upgrade_policy: VersionUpgradePolicy,
     ) -> PyResult<Metadata> {
-        let reader = io::BufReader::new(data.as_bytes());
+        let data = data.as_bytes();
+        let mut reader = io::BufReader::new(DynReader::inferred_with_buffer(data)?);
+        let version = dbn_version_of(reader.fill_buf().map_err(to_py_err)?);
+        if version == Some(v4::DBN_VERSION)
+            || upgrade_policy.target_version() == Some(v4::DBN_VERSION)
+        {
+            let fsm = DbnFsm::builder()
+                .header::<v4::RecordHeader>()
+                .upgrade_policy(upgrade_policy)
+                .build()?;
+            return Ok(V4Decoder::with_fsm(reader, fsm)?.metadata().clone());
+        }
+        let reader = io::BufReader::new(data);
         let mut metadata = DynDecoder::inferred_with_buffer(reader, upgrade_policy)?
             .metadata()
             .clone();

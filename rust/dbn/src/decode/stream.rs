@@ -12,7 +12,7 @@ use crate::{Error, HasRType, Result};
 pub struct StreamIterDecoder<D, T> {
     /// The underlying decoder implementation.
     decoder: D,
-    /// Number of element sthat have been decoded. Used for [`Iterator::size_hint()`].
+    /// Number of elements that have been decoded. Used for [`Iterator::size_hint()`].
     /// `None` indicates the end of the stream has been reached.
     i: Option<usize>,
     /// Required to associate this type with a specific record type `T`.

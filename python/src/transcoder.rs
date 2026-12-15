@@ -64,6 +64,14 @@ impl Transcoder {
         upgrade_policy: VersionUpgradePolicy,
         extra_columnar_metadata: Option<HashMap<String, String>>,
     ) -> PyResult<Self> {
+        if matches!(
+            upgrade_policy,
+            VersionUpgradePolicy::UpgradeToV4 | VersionUpgradePolicy::ExpectV4
+        ) {
+            return Err(PyValueError::new_err(
+                "`Transcoder` doesn't support DBN version 4",
+            ));
+        }
         let symbol_map = if let Some(symbol_interval_map) = symbol_interval_map {
             let mut symbol_map = TsSymbolMap::new();
             for (iid, py_intervals) in symbol_interval_map {
@@ -691,6 +699,32 @@ mod tests {
     };
 
     use super::*;
+
+    #[rstest]
+    fn test_rejects_v4_upgrade_policies(
+        _python: (),
+        #[values(VersionUpgradePolicy::UpgradeToV4, VersionUpgradePolicy::ExpectV4)]
+        upgrade_policy: VersionUpgradePolicy,
+    ) {
+        Python::attach(|py| {
+            let res = Transcoder::new(
+                Py::new(py, MockPyFile::new()).unwrap().extract(py).unwrap(),
+                EncodingArg::Encoding(Encoding::Csv),
+                Compression::None,
+                false,
+                false,
+                None,
+                true,
+                false,
+                None,
+                None,
+                None,
+                upgrade_policy,
+                None,
+            );
+            assert!(res.is_err_and(|err| err.is_instance_of::<PyValueError>(py)));
+        });
+    }
 
     #[rstest]
     fn test_zstd_frame_is_finished(_python: ()) {

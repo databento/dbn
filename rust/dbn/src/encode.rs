@@ -50,7 +50,7 @@ mod io_utils;
 pub mod json;
 #[cfg(feature = "parquet")]
 pub mod parquet;
-mod resolved_layout;
+pub(crate) mod resolved_layout;
 mod split;
 
 #[cfg(feature = "zstd")]

@@ -7,6 +7,11 @@ pub fn starts_with_prefix(bytes: &[u8]) -> bool {
     bytes.len() > DBN_PREFIX_LEN && &bytes[..DBN_PREFIX_LEN] == DBN_PREFIX
 }
 
+/// Returns the DBN version of `bytes` if they start with uncompressed DBN.
+pub fn dbn_version_of(bytes: &[u8]) -> Option<u8> {
+    starts_with_prefix(bytes).then(|| bytes[DBN_PREFIX_LEN])
+}
+
 #[doc(hidden)]
 pub mod aligned_buffer;
 mod sync;

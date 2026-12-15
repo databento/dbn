@@ -8,6 +8,8 @@ mod metadata;
 /// Python wrapper types for DBN records that include `ts_out` as a real field.
 pub mod record;
 pub mod repr;
+/// Python types for DBN version 4 records.
+pub mod v4;
 
 use std::{convert::Infallible, fmt};
 

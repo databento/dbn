@@ -110,7 +110,6 @@ mod tests {
             skip_metadata: false,
             ts_out: false,
             buffer_size: 0,
-            passthrough_framing_records: true,
         }
     }
 
@@ -124,6 +123,7 @@ mod tests {
     /// Feeds `stream` `chunk_len` bytes at a time, draining `capacity` records per call.
     fn decode(
         options: &V4DecoderOptions,
+        skip_framing_records: bool,
         stream: &[u8],
         chunk_len: usize,
         capacity: u32,
@@ -137,6 +137,7 @@ mod tests {
         unsafe {
             let decoder = DbnV4Decoder_create(options, null_mut());
             assert!(!decoder.is_null());
+            DbnV4Decoder_set_skip_framing_records(decoder, skip_framing_records);
             'feed: for chunk in stream.chunks(chunk_len) {
                 DbnV4Decoder_write_all(decoder, chunk.as_ptr(), chunk.len());
                 loop {
@@ -199,6 +200,7 @@ mod tests {
         let stream = fixture(name);
         let decoded = decode(
             &options(VersionUpgradePolicy::ExpectV4),
+            false,
             &stream,
             13,
             capacity,
@@ -225,6 +227,7 @@ mod tests {
         let stream = fixture(name);
         let upgraded = decode(
             &options(VersionUpgradePolicy::UpgradeToV4),
+            false,
             &stream,
             13,
             capacity,
@@ -263,7 +266,7 @@ mod tests {
         #[case] name: &str,
         #[case] is_ok: bool,
     ) {
-        let decoded = decode(&options(upgrade_policy), &fixture(name), 4096, 32);
+        let decoded = decode(&options(upgrade_policy), false, &fixture(name), 4096, 32);
         assert_eq!(decoded.error.is_none(), is_ok, "{:?}", decoded.error);
         assert_eq!(!decoded.records.is_empty(), is_ok);
     }
@@ -409,14 +412,16 @@ mod tests {
 
     #[rstest]
     fn framing_records_pass_through_on_request(
-        #[values(false, true)] passthrough: bool,
+        #[values(false, true)] skip_framing_records: bool,
         #[values(1, 32)] capacity: u32,
     ) {
-        let options = V4DecoderOptions {
-            passthrough_framing_records: passthrough,
-            ..options(VersionUpgradePolicy::ExpectV4)
-        };
-        let decoded = decode(&options, &stream_with_groups(), 7, capacity);
+        let decoded = decode(
+            &options(VersionUpgradePolicy::ExpectV4),
+            skip_framing_records,
+            &stream_with_groups(),
+            7,
+            capacity,
+        );
         assert!(decoded.error.is_none(), "{:?}", decoded.error);
         let rtypes: Vec<u16> = decoded
             .records
@@ -424,7 +429,7 @@ mod tests {
             .map(|rec| u16::from_le_bytes([rec[2], rec[3]]))
             .collect();
         let group = dbn_v4::framing::RecordGroupHeaderMsg::RTYPE;
-        if passthrough {
+        if !skip_framing_records {
             assert_eq!(
                 rtypes,
                 [rtype::MBP_0, group, rtype::MBP_0, group, rtype::MBP_0]
@@ -444,6 +449,37 @@ mod tests {
             assert_eq!(parsed, groups());
         } else {
             assert_eq!(rtypes, [rtype::MBP_0; 3]);
+        }
+    }
+
+    #[test]
+    fn set_skip_framing_records_takes_effect_mid_stream() {
+        let stream = stream_with_groups();
+        let mut slot: *const V4RecordHeader = null();
+        unsafe {
+            let decoder = DbnV4Decoder_create(&options(VersionUpgradePolicy::ExpectV4), null_mut());
+            assert!(!decoder.is_null());
+            DbnV4Decoder_write_all(decoder, stream.as_ptr(), stream.len());
+            let metadata = DbnV4Decoder_process_many(decoder, &mut slot, 1);
+            assert_eq!(metadata.status, ProcessStatus::Metadata);
+            DbnMetadata_free(DbnV4Decoder_take_metadata(decoder));
+            let mut next_rtype = || {
+                let outcome = DbnV4Decoder_process_many(decoder, &mut slot, 1);
+                assert_eq!(outcome.status, ProcessStatus::Record);
+                (*slot).rtype
+            };
+            let group = dbn_v4::framing::RecordGroupHeaderMsg::RTYPE;
+            assert_eq!(next_rtype(), rtype::MBP_0);
+            DbnV4Decoder_set_skip_framing_records(decoder, false);
+            assert_eq!(next_rtype(), group);
+            assert_eq!(next_rtype(), rtype::MBP_0);
+            DbnV4Decoder_set_skip_framing_records(decoder, true);
+            assert_eq!(next_rtype(), rtype::MBP_0);
+            assert_eq!(
+                DbnV4Decoder_process_many(decoder, &mut slot, 1).status,
+                ProcessStatus::ReadMore
+            );
+            DbnV4Decoder_free(decoder);
         }
     }
 
@@ -849,17 +885,28 @@ mod tests {
         name: &str,
     ) {
         let stream = fixture(name);
-        let original = decode(&options(VersionUpgradePolicy::ExpectV4), &stream, 4096, 32)
-            .metadata
-            .unwrap();
+        let original = decode(
+            &options(VersionUpgradePolicy::ExpectV4),
+            false,
+            &stream,
+            4096,
+            32,
+        )
+        .metadata
+        .unwrap();
         unsafe {
             let handle = metadata_from_ref(&original);
             let encoded = encode_metadata(handle);
             DbnMetadata_free(handle);
-            let round_tripped =
-                decode(&options(VersionUpgradePolicy::ExpectV4), &encoded, 4096, 32)
-                    .metadata
-                    .unwrap();
+            let round_tripped = decode(
+                &options(VersionUpgradePolicy::ExpectV4),
+                false,
+                &encoded,
+                4096,
+                32,
+            )
+            .metadata
+            .unwrap();
             assert_eq!(round_tripped, original);
         }
     }

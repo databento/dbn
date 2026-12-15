@@ -1,17 +1,14 @@
 use std::io::Write;
-use std::mem;
 
-use pyo3::{exceptions::PyRuntimeError, prelude::*, IntoPyObjectExt};
+use pyo3::{exceptions::PyRuntimeError, prelude::*};
 
-use dbn::{
-    decode::dbn::fsm::{DbnFsm, ProcessResult},
-    python::to_py_err,
-    rtype_dispatch, Compression, HasRType, RecordHeader, VersionUpgradePolicy,
-};
+use dbn::{Compression, VersionUpgradePolicy};
+
+use crate::versioned_fsm::VersionedFsm;
 
 #[pyclass(module = "databento_dbn", name = "DBNDecoder")]
 pub struct DbnDecoder {
-    fsm: DbnFsm,
+    fsm: VersionedFsm,
     zstd_decoder: Option<zstd::stream::write::Decoder<'static, Vec<u8>>>,
 }
 
@@ -32,19 +29,7 @@ impl DbnDecoder {
         upgrade_policy: VersionUpgradePolicy,
         compression: Compression,
     ) -> PyResult<Self> {
-        let fsm = DbnFsm::builder()
-            .ts_out(ts_out)
-            .input_dbn_version(input_version)
-            .map_err(to_py_err)?
-            .upgrade_policy(upgrade_policy)
-            .skip_metadata(!has_metadata)
-            .compat_size(if upgrade_policy == VersionUpgradePolicy::AsIs {
-                0
-            } else {
-                DbnFsm::DEFAULT_BUF_SIZE
-            })
-            .build()
-            .map_err(to_py_err)?;
+        let fsm = VersionedFsm::new(has_metadata, ts_out, input_version, upgrade_policy)?;
         let zstd_decoder = match compression {
             Compression::None => None,
             Compression::Zstd => Some(
@@ -61,7 +46,7 @@ impl DbnDecoder {
                 .write_all(bytes)
                 .map_err(|e| PyErr::new::<PyRuntimeError, _>(e.to_string()))?;
         } else {
-            self.fsm.write_all(bytes)
+            self.fsm.write_all(bytes)?;
         }
 
         Ok(())
@@ -87,43 +72,11 @@ impl DbnDecoder {
                 .map_err(|e| PyErr::new::<PyRuntimeError, _>(e.to_string()))?;
             let decompressed = zstd_decoder.get_mut();
             if !decompressed.is_empty() {
-                self.fsm.write_all(decompressed);
+                self.fsm.write_all(decompressed)?;
                 decompressed.clear();
             }
         }
-
-        let mut ts_out = self.fsm.ts_out();
-        let capacity = self.fsm.data().len() / mem::size_of::<RecordHeader>();
-        let mut py_recs = Vec::with_capacity(capacity);
-        loop {
-            match self.fsm.process() {
-                ProcessResult::ReadMore(_) => return Ok(py_recs),
-                ProcessResult::Metadata(metadata) => {
-                    ts_out = self.fsm.ts_out();
-                    py_recs.push(metadata.into_py_any(py)?)
-                }
-                ProcessResult::Record(_) => {
-                    // Bug in clippy generates an error here. trivial_copy feature isn't enabled,
-                    // but clippy thinks these records are `Copy`
-                    fn push_rec<'py, R>(rec: &R, py: Python<'py>, py_recs: &mut Vec<Py<PyAny>>)
-                    where
-                        R: Clone + HasRType + IntoPyObject<'py>,
-                    {
-                        py_recs.push(rec.clone().into_py_any(py).unwrap());
-                    }
-
-                    let rec = self.fsm.last_record().ok_or_else(|| {
-                        PyRuntimeError::new_err("Error while decoding DBN stream")
-                    })?;
-
-                    // SAFETY: It's safe to cast to `WithTsOut` because we're passing in the
-                    // `ts_out` from the metadata header.
-                    rtype_dispatch!(rec, ts_out: ts_out, push_rec(py, &mut py_recs))
-                        .map_err(PyErr::from)?;
-                }
-                ProcessResult::Err(error) => return Err(PyErr::from(error)),
-            }
-        }
+        self.fsm.decode(py)
     }
 }
 
@@ -516,10 +469,9 @@ assert len(records) == 3  # metadata + 2 records
             let rec_bytes_py = pyo3::types::PyBytes::new(py, rec_bytes);
             let globals = PyDict::new(py);
             globals.set_item("rec_bytes", rec_bytes_py).unwrap();
-            Python::run(
+            run_as_file(
                 py,
-                c_str!(
-                    r#"import gc
+                r#"import gc
 import tracemalloc
 from _lib import DBNDecoder
 
@@ -534,7 +486,8 @@ for _ in range(5_000):
 gc.collect()
 
 tracemalloc.start()
-baseline = tracemalloc.get_traced_memory()[0]
+own = [tracemalloc.Filter(True, __file__)]
+baseline = tracemalloc.take_snapshot().filter_traces(own)
 
 for _ in range(n):
     dec = DBNDecoder(has_metadata=False, ts_out=True)
@@ -543,9 +496,9 @@ for _ in range(n):
     del recs, dec
 
 gc.collect()
-current = tracemalloc.get_traced_memory()[0]
+current = tracemalloc.take_snapshot().filter_traces(own)
 
-growth = current - baseline
+growth = sum(stat.size_diff for stat in current.compare_to(baseline, "filename"))
 
 # Each record should be fully freed after del. Allow 1 MB for noise.
 # With the PyO3 dict leak, this grows by ~64 bytes/record (6.4 MB for 100k).
@@ -554,12 +507,10 @@ assert growth < 1_000_000, (
     f"{growth / 1_000_000:.1f} MB after {n:_} decode cycles "
     f"({growth / n:.1f} bytes/record)"
 )
-"#
-                ),
-                Some(&globals),
-                None,
-            )
-            .unwrap();
+"#,
+                "ts_out_leak_test.py",
+                &globals,
+            );
         });
     }
 
@@ -569,10 +520,9 @@ assert growth < 1_000_000, (
     #[rstest]
     fn test_record_no_memory_leak(_python: ()) {
         Python::attach(|py| {
-            Python::run(
+            run_as_file(
                 py,
-                c_str!(
-                    r#"import gc
+                r#"import gc
 import tracemalloc
 from _lib import MBOMsg, Action, Side
 
@@ -585,16 +535,17 @@ for _ in range(10_000):
 gc.collect()
 
 tracemalloc.start()
-baseline = tracemalloc.get_traced_memory()[0]
+own = [tracemalloc.Filter(True, __file__)]
+baseline = tracemalloc.take_snapshot().filter_traces(own)
 
 for _ in range(n):
     rec = MBOMsg(1, 1, 0, 1, 100, 10, Action.ADD, Side.BID, 0)
     del rec
 
 gc.collect()
-current = tracemalloc.get_traced_memory()[0]
+current = tracemalloc.take_snapshot().filter_traces(own)
 
-growth = current - baseline
+growth = sum(stat.size_diff for stat in current.compare_to(baseline, "filename"))
 
 # Without leaks, current memory should stay near baseline since
 # only one record exists at a time. Allow 1 MB for noise.
@@ -603,12 +554,10 @@ assert growth < 1_000_000, (
     f"after {n:_} create/delete cycles "
     f"({growth / n:.1f} bytes/record)"
 )
-"#
-                ),
-                Some(&PyDict::new(py)),
-                None,
-            )
-            .unwrap();
+"#,
+                "record_leak_test.py",
+                &PyDict::new(py),
+            );
         });
     }
 
@@ -652,5 +601,14 @@ assert growth < 1_000_000, (
             // metadata + 2 records
             assert_eq!(records.len(), 3);
         });
+    }
+
+    fn run_as_file(py: Python<'_>, code: &str, file_name: &str, globals: &Bound<'_, PyDict>) {
+        globals.set_item("__file__", file_name).unwrap();
+        let builtins = py.import("builtins").unwrap();
+        let code = builtins
+            .call_method1("compile", (code, file_name, "exec"))
+            .unwrap();
+        builtins.call_method1("exec", (code, globals)).unwrap();
     }
 }

@@ -70,7 +70,7 @@ impl ResolvedStreamLayout {
         })
     }
 
-    fn new(layout: &StreamLayout) -> Option<Self> {
+    pub(crate) fn new(layout: &StreamLayout) -> Option<Self> {
         let records = layout
             .record_layouts
             .iter()

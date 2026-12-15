@@ -1,12 +1,12 @@
 use std::ffi::c_char;
 
-use pyo3::{
-    intern,
-    prelude::*,
-    types::{PyDateTime, PyDict, PyTzInfo},
-};
+use pyo3::{intern, prelude::*, types::PyDict};
+use time::OffsetDateTime;
 
-use crate::{python::PyFieldDesc, BidAskPair, ConsolidatedBidAskPair, UNDEF_TIMESTAMP};
+use crate::{
+    python::{to_py_err, PyFieldDesc},
+    BidAskPair, ConsolidatedBidAskPair, UNDEF_TIMESTAMP,
+};
 
 pub fn char_to_c_char(c: char) -> crate::Result<c_char> {
     if c.is_ascii() {
@@ -107,8 +107,7 @@ pub fn new_py_timestamp_or_datetime(
                 .map(|o| Some(o.into_pyobject(py).unwrap()));
         }
     }
-    let utc_tz = PyTzInfo::utc(py)?;
-    let timestamp_ms = timestamp as f64 / 1_000_000.0;
-    PyDateTime::from_timestamp(py, timestamp_ms, Some(&utc_tz))
-        .map(|o| Some(o.into_pyobject(py).unwrap().into_any()))
+    let datetime =
+        OffsetDateTime::from_unix_timestamp_nanos(i128::from(timestamp)).map_err(to_py_err)?;
+    Ok(Some(datetime.into_pyobject(py)?.into_any()))
 }
