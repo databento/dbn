@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.78.0 - Upcoming
+## 0.78.0 - 2026-12-15
 
 ### Enhancements
 - Added DBN version 4 decoding to Python
@@ -15,6 +15,7 @@
   a stream
 - Added `DbnFsm::set_skip_framing_records()`, previously only available through
   `DbnFsmBuilder::skip_framing_records()`
+- Upgraded sync_wrapper to 1.0.3
 
 ### Breaking changes
 - Removed `passthrough_framing_records` from `DbnV4DecoderOptions` in the C API in

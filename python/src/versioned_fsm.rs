@@ -593,7 +593,7 @@ assert repr(trade).startswith("TradeMsg(ts_recv="), repr(trade)
 assert repr(trade).endswith(", sale_condition='@', ts_out=" + str(ts_out) + ")"), repr(trade)
 assert len(bytes(trade)) == 56 + 8 + 8
 # One object header and `Arc`, then the record
-assert trade.__sizeof__() == 24 + 56 + 8 + 8
+assert trade.__sizeof__() == object().__sizeof__() + 8 + 56 + 8 + 8
 
 # Only decoding creates records
 try:
