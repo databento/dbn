@@ -7,7 +7,7 @@ use crate::{
     layout::{FieldDef, RecordLayout, StreamLayout, StructLayout},
     metadata::{MappingInterval, SymbolInterval, SymbolMapping},
     pretty::{fmt_px_into, fmt_ts},
-    record::{c_chars_to_str, ConsolidatedBidAskPair},
+    record::{c_chars_to_str, days_to_date, ConsolidatedBidAskPair},
     v4::fields::ENUM_CHAR_ID,
     BidAskPair, FlagSet, HasRType, Metadata, RecordHeader, SecurityUpdateAction,
     UserDefinedInstrument, WithTsOut, UNDEF_PRICE, UNDEF_TIMESTAMP,
@@ -442,6 +442,21 @@ pub(crate) fn write_ts<S: Slot, const PRETTY_TS: bool>(slot: &mut S, ts: u64) {
     } else {
         // Convert to string to avoid a loss of precision
         itoa::Buffer::new().format(ts).write_json(slot.begin());
+    }
+}
+
+pub(crate) fn write_date<S: Slot, const PRETTY_TS: bool>(slot: &mut S, days: u32) {
+    if PRETTY_TS {
+        match days_to_date(days) {
+            Some(date) => date
+                .format(crate::metadata::DATE_FORMAT)
+                .unwrap_or_default()
+                .as_str()
+                .write_json(slot.begin()),
+            None => NULL.write_json(slot.begin()),
+        };
+    } else {
+        days.write_json(slot.begin());
     }
 }
 

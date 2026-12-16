@@ -156,7 +156,7 @@ fn default_layout_is_compiled_for_every_rtype() {
     TOTAL_IMBALANCE_QTY: total_imbalance_qty, AUCTION_TYPE: auction_type, SIDE: side,
 }))]
 #[case::statistics(&[rtype::STATISTICS], expected_fields!(StatMsg {
-    TS_RECV: ts_recv, TS_REF: ts_ref, PRICE: price, QUANTITY: quantity,
+    TS_RECV: ts_recv, PRICE: price, QUANTITY: quantity,
     SEQUENCE: sequence, TS_IN_DELTA: ts_in_delta, STAT_TYPE: stat_type,
     CHANNEL_ID: channel_id, UPDATE_ACTION: update_action, STAT_FLAGS: stat_flags,
 }))]
@@ -299,7 +299,6 @@ fn reads_stat_type() {
     let stat = StatMsg {
         hd: RecordHeader::new::<StatMsg>(rtype::STATISTICS, 1, 2, 3),
         ts_recv: 4,
-        ts_ref: 5,
         price: 6,
         quantity: 7,
         sequence: 8,

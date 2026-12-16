@@ -6,7 +6,7 @@
 use super::{Field, FieldDefault};
 use crate::{
     v4::{
-        types::{CStr, Char, Decimal, OpenEnum, TimestampNs},
+        types::{CStr, Char, Date, Decimal, OpenEnum, TimestampNs},
         RecordHeader,
     },
     Action, BidAskPair, ConsolidatedBidAskPair, ErrorCode, FlagSet, InstrumentClass,
@@ -312,6 +312,8 @@ pub const UNPAIRED_SIDE: Field<OpenEnum<Side>> = Field::new(0x9C);
 pub const SIGNIFICANT_IMBALANCE: Field<Char> = Field::new(0x9D);
 /// Field ID for `trade_id`.
 pub const TRADE_ID: Field<u32> = Field::new(0x9E);
+/// Field ID for `ref_date`.
+pub const REF_DATE: Field<Date> = Field::new(0x9F);
 /// Field ID for `length_v1`.
 pub const LENGTH_V1: Field<u8> = Field::new(0x01);
 /// Field ID for `rtype_v1`.
@@ -367,6 +369,7 @@ pub(crate) fn registry_default(field_id: u16) -> Option<FieldDefault> {
             SETTL_PRICE_TYPE.id(),
             MARKET_IMBALANCE_QTY.id(),
             UNPAIRED_QTY.id(),
+            REF_DATE.id(),
         ]
         .contains(&id) =>
         {

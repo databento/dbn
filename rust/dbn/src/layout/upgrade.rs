@@ -649,7 +649,8 @@ mod tests {
                 rtype::MBP_1,
                 rtype::TBBO,
                 rtype::INSTRUMENT_DEF,
-                rtype::IMBALANCE
+                rtype::IMBALANCE,
+                rtype::STATISTICS
             ]
         );
     }

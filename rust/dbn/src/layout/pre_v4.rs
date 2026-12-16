@@ -210,7 +210,6 @@ mod tests {
             v4::StatMsg {
                 hd: out.hd,
                 ts_recv: 1,
-                ts_ref: 2,
                 price: 3,
                 quantity: crate::UNDEF_STAT_QUANTITY,
                 sequence: 4,

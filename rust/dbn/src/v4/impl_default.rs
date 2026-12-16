@@ -212,7 +212,6 @@ impl Default for StatMsg {
         Self {
             hd: RecordHeader::default::<Self>(rtype::STATISTICS),
             ts_recv: UNDEF_TIMESTAMP,
-            ts_ref: UNDEF_TIMESTAMP,
             price: UNDEF_PRICE,
             quantity: i64::MAX,
             sequence: 0,

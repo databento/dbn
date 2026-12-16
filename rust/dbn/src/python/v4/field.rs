@@ -1,14 +1,15 @@
 use std::{ffi::c_char, fmt::Display};
 
-use pyo3::{exceptions::PyTypeError, prelude::*, IntoPyObjectExt, PyTypeInfo};
+use pyo3::{exceptions::PyTypeError, prelude::*, types::PyDate, IntoPyObjectExt, PyTypeInfo};
 
 use crate::{
     layout::{window, DynField, FieldDef},
     pretty::px_to_f64,
     python::conversions::new_py_timestamp_or_datetime,
+    record::days_to_date,
     v4::{
         fields::{DecodeField, Field, ScalarValue, ENUM_CHAR_ID},
-        types::{CStr, Char, Decimal, EnumField, OpenEnum, TimestampNs},
+        types::{CStr, Char, Date, Decimal, EnumField, OpenEnum, TimestampNs},
     },
     FlagSet,
 };
@@ -27,7 +28,7 @@ pub(super) struct FieldInfo {
     array_wire_size: Option<u16>,
     label_name: Option<&'static str>,
     read: ReadFn,
-    /// Reads the field converted for display, for decimals and timestamps.
+    /// Reads the field converted for display, for decimals, timestamps, and dates.
     read_pretty: Option<ReadFn>,
 }
 
@@ -57,6 +58,13 @@ impl FieldInfo {
     pub(super) const fn timestamp(name: &'static str, field: Field<TimestampNs>) -> Self {
         Self {
             read_pretty: Some(read_pretty_ts),
+            ..Self::new(name, field)
+        }
+    }
+
+    pub(super) const fn date(name: &'static str, field: Field<Date>) -> Self {
+        Self {
+            read_pretty: Some(read_pretty_date),
             ..Self::new(name, field)
         }
     }
@@ -108,6 +116,13 @@ fn read_pretty_ts<'py>(bytes: &[u8], def: &FieldDef, py: Python<'py>) -> ReadRes
     })
 }
 
+fn read_pretty_date<'py>(bytes: &[u8], def: &FieldDef, py: Python<'py>) -> ReadResult<'py> {
+    Ok(match decode::<Date>(bytes, def) {
+        Some(days) => new_py_date(py, days)?,
+        None => None,
+    })
+}
+
 /// Reads a registry field as an attribute of `RecordV4`: the value, or `None` if the
 /// record's layout doesn't declare it.
 #[pyclass(module = "databento_dbn", frozen)]
@@ -136,7 +151,7 @@ impl FieldDescriptor {
 }
 
 /// Adds an attribute to `RecordV4` for every registry field, plus a `pretty_` one for
-/// decimals and timestamps.
+/// decimals, timestamps, and dates.
 ///
 /// # Errors
 /// This function returns an error if `RecordV4` already defines one of the names, or
@@ -186,6 +201,12 @@ impl PyFieldValue for Decimal {
 
 impl PyFieldValue for TimestampNs {
     fn value_to_py<'py>(value: u64, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        value.into_bound_py_any(py)
+    }
+}
+
+impl PyFieldValue for Date {
+    fn value_to_py<'py>(value: u32, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         value.into_bound_py_any(py)
     }
 }
@@ -250,9 +271,19 @@ pub(super) fn scalar_to_py<'py>(
             new_py_timestamp_or_datetime(py, v)?.into_bound_py_any(py)
         }
         ScalarValue::Timestamp(v) => v.into_bound_py_any(py),
+        ScalarValue::Date(v) if is_pretty => new_py_date(py, v)?.into_bound_py_any(py),
+        ScalarValue::Date(v) => v.into_bound_py_any(py),
         ScalarValue::Char(v) => Char::value_to_py(v, py),
         ScalarValue::Str(v) => v.into_bound_py_any(py),
     }
+}
+
+fn new_py_date(py: Python<'_>, days: u32) -> PyResult<Option<Bound<'_, PyAny>>> {
+    days_to_date(days)
+        .map(|date| {
+            PyDate::new(py, date.year(), date.month() as u8, date.day()).map(Bound::into_any)
+        })
+        .transpose()
 }
 
 #[cfg(test)]

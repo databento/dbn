@@ -243,6 +243,52 @@ pub fn trade_v4_with_sale_condition(metadata: &Metadata, sale_condition: &[u8]) 
     aligned(&bytes)
 }
 
+pub fn stats_with_refs() -> Metadata {
+    let mut sb = StreamLayoutBuilder::new(1, crate::compat::SYMBOL_CSTR_LEN_V3 as u16);
+    {
+        let mut r = sb.record(
+            v4::rtype::STATISTICS,
+            Schema::Statistics as u16,
+            v4::StatMsg::NAME,
+        );
+        v4::StatMsg::add_fields(&mut r);
+        r.finish_base();
+        r.field(fields::TS_REF, "ts_ref");
+        r.field(fields::REF_DATE, "ref_date");
+        r.finish();
+    }
+    let mut metadata = metadata_v4(Schema::Statistics);
+    metadata.layout = Some(sb.build().unwrap());
+    metadata
+}
+
+pub fn settlement_v4_with_refs(metadata: &Metadata, ts_ref: u64, ref_date: u32) -> Vec<u64> {
+    let rec = &metadata.layout.as_ref().unwrap().record_layouts[0];
+    let mut stat = v4::StatMsg {
+        hd: v4::RecordHeader::new::<v4::StatMsg>(
+            v4::rtype::STATISTICS,
+            1,
+            5482,
+            1_697_240_529_000_000_000,
+        ),
+        ts_recv: 1_697_240_529_000_000_100,
+        price: 4_375_250_000_000,
+        stat_type: crate::StatType::SettlementPrice as u16,
+        update_action: crate::StatUpdateAction::New as u8,
+        ..Default::default()
+    };
+    let mut bytes = vec![0; usize::from(rec.record_size())];
+    // SAFETY: `bytes` holds the whole record, and `stat` is plain old data
+    unsafe {
+        stat.hd.set_record_size(bytes.len());
+        bytes[..size_of::<v4::StatMsg>()].copy_from_slice(as_u8_slice(&stat));
+    }
+    let start = size_of::<v4::StatMsg>();
+    bytes[start..start + 8].copy_from_slice(&ts_ref.to_le_bytes());
+    bytes[start + 8..start + 12].copy_from_slice(&ref_date.to_le_bytes());
+    aligned(&bytes)
+}
+
 pub fn trade_v3() -> v3::TradeMsg {
     let v4 = trade_v4();
     v3::TradeMsg {

@@ -6,8 +6,8 @@ use std::num::NonZeroUsize;
 use std::os::raw::c_char;
 
 use ::arrow::array::{
-    Array, Float64Array, Int64Array, RecordBatch, StringArray, TimestampNanosecondArray,
-    UInt32Array,
+    Array, Date32Array, Float64Array, Int64Array, RecordBatch, StringArray,
+    TimestampNanosecondArray, UInt32Array,
 };
 use ::arrow::datatypes::SchemaRef;
 use ::arrow::ipc::reader::FileReader;
@@ -28,12 +28,13 @@ use crate::enums::rtype;
 use crate::metadata::{MappingInterval, SymbolMapping};
 use crate::record::{MboMsg, RecordHeader, TradeMsg, WithTsOut};
 use crate::test_utils::{
-    as_ref, mbo_v4, trade_v4, trade_v4_with_sale_condition, trades_with_sale_condition,
+    as_ref, mbo_v4, settlement_v4_with_refs, stats_with_refs, trade_v4,
+    trade_v4_with_sale_condition, trades_with_sale_condition,
 };
 use crate::v4::{self, types::Char};
 use crate::{
     Compression, Metadata, RecordRef, SType, Schema, VersionUpgradePolicy, FIXED_PRICE_SCALE,
-    UNDEF_PRICE, UNDEF_TIMESTAMP,
+    UNDEF_DATE, UNDEF_PRICE, UNDEF_TIMESTAMP,
 };
 
 /// One of the two columnar formats, with the readers the tests need.
@@ -920,6 +921,35 @@ fn test_v4_extension_field_columns<F: Format>(#[case] _format: F) {
         .map(|i| column::<StringArray>(&batch, &format!("sale_condition_{i:02}")).value(0))
         .collect();
     assert_eq!(sale_condition, ["@", "", "T", "\t"]);
+}
+
+#[rstest]
+#[case::arrow(Arrow)]
+#[cfg_attr(feature = "parquet", case::parquet(Parquet))]
+fn test_v4_stat_ref_columns<F: Format>(#[case] _format: F) {
+    let metadata = stats_with_refs();
+    let records = [
+        settlement_v4_with_refs(&metadata, 1_697_155_200_000_000_000, 19_643),
+        settlement_v4_with_refs(&metadata, UNDEF_TIMESTAMP, UNDEF_DATE),
+    ];
+    let mut buf = Vec::new();
+    {
+        let mut encoder = V4EncoderBuilder::<F::File<_>>::new(&mut buf, &metadata)
+            .build()
+            .unwrap();
+        for record in &records {
+            encoder.encode_record_ref(as_ref(record)).unwrap();
+        }
+        encoder.close().unwrap();
+    }
+    let (_, batch) = F::read(&buf);
+    let ts_ref = column::<TimestampNanosecondArray>(&batch, "ts_ref");
+    assert_eq!(
+        ts_ref.iter().collect::<Vec<_>>(),
+        [Some(1_697_155_200_000_000_000), None]
+    );
+    let ref_date = column::<Date32Array>(&batch, "ref_date");
+    assert_eq!(ref_date.iter().collect::<Vec<_>>(), [Some(19_643), None]);
 }
 
 #[rstest]

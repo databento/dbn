@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.79.0 - Upcoming
+
+### Enhancements
+- Added a date field type to DBN version 4 for the number of days since the UNIX
+  epoch, with `UNDEF_DATE` as its null value
+- Added the `ref_date` extension field to version 4 `StatMsg` with `raw_ref_date()` and
+  `ref_date()` on `StatRec`
+- Added `ref_date` and `pretty_ref_date` to Python `RecordV4`. `pretty_ref_date`
+  returns a `datetime.date`
+
+### Breaking changes
+- Changed `ts_ref` in version 4 `StatMsg` to an extension field, so `StatRec::raw_ts_ref()`
+  now returns an `Option` and version 4 `StatMsg` no longer implements `StatRec`
+
 ## 0.78.0 - 2026-12-15
 
 ### Enhancements

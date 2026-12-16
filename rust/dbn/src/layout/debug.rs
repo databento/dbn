@@ -122,7 +122,7 @@ fn fmt_scalar(f: &mut fmt::Formatter<'_>, value: ScalarValue<'_>) -> fmt::Result
     match value {
         ScalarValue::U8(v) => v.fmt(f),
         ScalarValue::U16(v) => v.fmt(f),
-        ScalarValue::U32(v) => v.fmt(f),
+        ScalarValue::U32(v) | ScalarValue::Date(v) => v.fmt(f),
         ScalarValue::U64(v) | ScalarValue::Timestamp(v) => v.fmt(f),
         ScalarValue::I8(v) => v.fmt(f),
         ScalarValue::I16(v) => v.fmt(f),

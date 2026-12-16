@@ -7,7 +7,7 @@ use std::slice::ChunksExact;
 use arrow::array::ArrayRef;
 use arrow::datatypes::Field;
 
-use super::serialize::{ArrowField, CChar, FixedPrice, UnixNanos};
+use super::serialize::{ArrowField, CChar, FixedPrice, UnixDays, UnixNanos};
 use super::sync::{metadata_json, Batches, Options, Rows};
 use super::{ColumnarWriter, IpcFile};
 use crate::{
@@ -16,7 +16,7 @@ use crate::{
     v4::{
         self,
         fields::{DecodeField, ScalarType},
-        types::{CStr, Char, TimestampNs},
+        types::{CStr, Char, Date, TimestampNs},
     },
     Compression, Error, Metadata, RecordRef, Result,
 };
@@ -313,6 +313,7 @@ impl ColumnFns {
             ScalarType::F64 => Self::of::<f64, f64>(),
             ScalarType::Decimal => Self::of::<i64, FixedPrice>(),
             ScalarType::Timestamp => Self::of::<TimestampNs, UnixNanos>(),
+            ScalarType::Date => Self::of::<Date, UnixDays>(),
             ScalarType::Char => Self::of::<Char, CChar>(),
             ScalarType::Str => Self::of::<CStr, CStr>(),
         }

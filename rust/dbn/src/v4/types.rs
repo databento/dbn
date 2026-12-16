@@ -7,6 +7,11 @@ use std::marker::PhantomData;
 #[derive(Debug, Clone, Copy)]
 pub enum TimestampNs {}
 
+/// Marker for date fields expressed as the number of days since the UNIX epoch, which
+/// decode as `u32`. Uninhabited as it's only used as a type parameter.
+#[derive(Debug, Clone, Copy)]
+pub enum Date {}
+
 /// The dynamic-access carrier for a fixed-point value: a raw integer and its
 /// scale. `Fixed` is the wire `type_id` (`FieldDef.scale` gives the exponent);
 /// `Decimal` is what typed dynamic access returns.

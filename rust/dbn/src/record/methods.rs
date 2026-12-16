@@ -743,10 +743,6 @@ impl StatRec for StatMsg {
         self.ts_recv
     }
 
-    fn raw_ts_ref(&self) -> u64 {
-        self.ts_ref
-    }
-
     fn price(&self) -> i64 {
         self.price
     }
@@ -777,6 +773,14 @@ impl StatRec for StatMsg {
 
     fn stat_flags(&self) -> u8 {
         self.stat_flags
+    }
+
+    fn raw_ts_ref(&self) -> Option<u64> {
+        Some(self.ts_ref)
+    }
+
+    fn raw_ref_date(&self) -> Option<u32> {
+        None
     }
 }
 

@@ -599,11 +599,6 @@ pub struct StatMsg {
     /// See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
     #[dbn(encode_order(0), index_ts, unix_nanos)]
     pub ts_recv: u64,
-    /// The reference timestamp of the statistic value expressed as the number of
-    /// nanoseconds since the UNIX epoch. Will be [`UNDEF_TIMESTAMP`](crate::UNDEF_TIMESTAMP) when
-    /// unused.
-    #[dbn(unix_nanos)]
-    pub ts_ref: u64,
     /// The value for price statistics where every 1 unit corresponds to 1e-9, i.e.
     /// 1/1,000,000,000 or 0.000000001. Will be [`UNDEF_PRICE`](crate::UNDEF_PRICE)
     /// when unused.
@@ -638,7 +633,7 @@ pub struct StatMsg {
     pub _reserved: [u8; 3],
 }
 
-const _: () = assert!(std::mem::size_of::<StatMsg>() == 72);
+const _: () = assert!(std::mem::size_of::<StatMsg>() == 64);
 
 /// An error message from the Databento Live Subscription Gateway (LSG).
 #[repr(C)]

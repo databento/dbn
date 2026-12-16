@@ -5,7 +5,7 @@ use std::{ffi::c_char, marker::PhantomData};
 use crate::{
     flags,
     v4::{
-        types::{CStr, Char, Decimal, EnumField, Labels, OpenEnum, TimestampNs},
+        types::{CStr, Char, Date, Decimal, EnumField, Labels, OpenEnum, TimestampNs},
         RecordHeader,
     },
     FlagSet,
@@ -119,6 +119,12 @@ impl DecodeField for TimestampNs {
         u64::decode(bytes, scale)
     }
 }
+impl DecodeField for Date {
+    type Value<'a> = u32;
+    fn decode(bytes: &[u8], scale: i8) -> Option<u32> {
+        u32::decode(bytes, scale)
+    }
+}
 impl DecodeField for Char {
     type Value<'a> = c_char;
     fn decode(bytes: &[u8], scale: i8) -> Option<c_char> {
@@ -181,6 +187,7 @@ pub(crate) enum ScalarType {
     F64,
     Decimal,
     Timestamp,
+    Date,
     Char,
     Str,
 }
@@ -199,6 +206,7 @@ pub(crate) enum ScalarValue<'a> {
     F64(f64),
     Decimal(Decimal),
     Timestamp(u64),
+    Date(u32),
     Char(c_char),
     Str(&'a str),
 }
@@ -219,6 +227,7 @@ impl ScalarType {
             <f64 as FieldType>::TYPE_ID => Self::F64,
             <Decimal as FieldType>::TYPE_ID => Self::Decimal,
             <TimestampNs as FieldType>::TYPE_ID => Self::Timestamp,
+            <Date as FieldType>::TYPE_ID => Self::Date,
             <Char as FieldType>::TYPE_ID | ENUM_CHAR_ID => Self::Char,
             CSTR_ID => Self::Str,
             _ => return None,
@@ -241,6 +250,7 @@ impl ScalarType {
             Self::F64 => ScalarValue::F64(f64::decode(bytes, scale)?),
             Self::Decimal => ScalarValue::Decimal(Decimal::decode(bytes, scale)?),
             Self::Timestamp => ScalarValue::Timestamp(TimestampNs::decode(bytes, scale)?),
+            Self::Date => ScalarValue::Date(Date::decode(bytes, scale)?),
             Self::Char => ScalarValue::Char(Char::decode(bytes, scale)?),
             Self::Str => ScalarValue::Str(CStr::decode(bytes, scale)?),
         })
@@ -298,7 +308,7 @@ pub(crate) enum FieldDefault {
 
 pub(crate) fn default_of(field_id: u16, type_id: u8) -> FieldDefault {
     registry_default(field_id).unwrap_or(
-        if type_id == Decimal::TYPE_ID || type_id == TimestampNs::TYPE_ID {
+        if [Decimal::TYPE_ID, TimestampNs::TYPE_ID, Date::TYPE_ID].contains(&type_id) {
             FieldDefault::Max
         } else {
             FieldDefault::Value(0)
@@ -372,6 +382,9 @@ impl FieldType for TimestampNs {
 }
 impl FieldType for Char {
     const TYPE_ID: u8 = 0x0D;
+}
+impl FieldType for Date {
+    const TYPE_ID: u8 = 0x0F;
 }
 impl FieldType for CStr {
     const TYPE_ID: u8 = CSTR_ID;
@@ -458,6 +471,7 @@ impl_fixed_width!(
     f32 => f32,
     f64 => f64,
     TimestampNs => u64,
+    Date => u32,
     Char => c_char,
     FlagSet => FlagSet
 );
@@ -478,7 +492,7 @@ pub(crate) const fn scalar_size(type_id: u8) -> Option<u16> {
     Some(match type_id {
         0x01 | 0x05 | 0x0D | ENUM_CHAR_ID | ENUM_8_ID | BIT_SET_8_ID => 1,
         0x02 | 0x06 | ENUM_16_ID | BIT_SET_16_ID => 2,
-        0x03 | 0x07 | 0x09 | BIT_SET_32_ID => 4,
+        0x03 | 0x07 | 0x09 | 0x0F | BIT_SET_32_ID => 4,
         0x04 | 0x08 | 0x0A | 0x0B | 0x0C | BIT_SET_64_ID => 8,
         _ => return None,
     })
@@ -504,6 +518,7 @@ mod tests {
         &5_500_000_000_i64.to_le_bytes(),
         Some(ScalarValue::Decimal(Decimal { raw: 5_500_000_000, scale: -9 }))
     )]
+    #[case::date(<Date as FieldType>::TYPE_ID, &19_643_u32.to_le_bytes(), Some(ScalarValue::Date(19_643)))]
     #[case::non_utf8(CSTR_ID, b"\xFFZ6\0", None)]
     #[case::short(<u32 as FieldType>::TYPE_ID, &[0x01, 0x02], None)]
     fn scalar_type_decodes(

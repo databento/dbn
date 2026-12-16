@@ -29,7 +29,7 @@ pub(crate) use conv::as_u8_slice;
 #[cfg(feature = "serde")]
 pub(crate) use conv::cstr_serde;
 pub use conv::{
-    c_chars_to_str, str_to_c_chars, transmute_header_bytes, transmute_record,
+    c_chars_to_str, days_to_date, str_to_c_chars, transmute_header_bytes, transmute_record,
     transmute_record_bytes, transmute_record_mut, ts_to_dt,
 };
 pub use rec_traits::*;
