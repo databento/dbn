@@ -356,6 +356,10 @@ jobs:
   publish-js:
     runs-on: ubuntu-latest
     needs: [tag-release, build-js]
+    # npm trusted publishing authenticates with a GitHub OIDC token
+    permissions:
+      contents: read
+      id-token: write
     defaults:
       run:
         working-directory: js
@@ -370,6 +374,10 @@ jobs:
         registry-url: https://registry.npmjs.org
         cache: npm
         cache-dependency-path: js/package-lock.json
+
+    # Trusted publishing needs npm >= 11.5.1; Node 22 bundles npm 10
+    - name: Upgrade npm
+      run: npm install -g npm@^11.5.1
 
     - name: Install dependencies
       run: npm ci
@@ -395,13 +403,9 @@ jobs:
     # Publishes each platform package and adds them to `optionalDependencies`
     - name: Publish platform packages to npm
       run: npx napi prepublish --tag-style npm --no-gh-release
-      env:
-        NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
     - name: Publish @databento/dbn to npm
       run: npm publish
-      env:
-        NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
   build-cli-artifacts:
     needs: [tag-release]
