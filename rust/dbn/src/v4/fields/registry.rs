@@ -6,7 +6,7 @@
 use super::{Field, FieldDefault};
 use crate::{
     v4::{
-        types::{CStr, Char, Date, Decimal, OpenEnum, TimestampNs},
+        types::{BitSet32, CStr, Char, Date, Decimal, EnumChar, OpenEnum, TimestampNs},
         RecordHeader,
     },
     Action, BidAskPair, ConsolidatedBidAskPair, ErrorCode, FlagSet, InstrumentClass,
@@ -45,7 +45,7 @@ pub const SEQUENCE: Field<u32> = Field::new(0x18);
 /// Field ID for `order_id`.
 pub const ORDER_ID: Field<u64> = Field::new(0x19);
 /// Field ID for `sale_condition`.
-pub const SALE_CONDITION: Field<Char> = Field::new(0x1A);
+pub const SALE_CONDITION: Field<EnumChar> = Field::new(0x1A);
 /// Field ID for `channel_id`.
 pub const CHANNEL_ID: Field<u8> = Field::new(0x1B);
 /// Field ID for `bid_px`.
@@ -183,7 +183,7 @@ pub const LEG_PRICE: Field<Decimal> = Field::new(0x5C);
 /// Field ID for `leg_delta`.
 pub const LEG_DELTA: Field<Decimal> = Field::new(0x5D);
 /// Field ID for `inst_attrib_value`.
-pub const INST_ATTRIB_VALUE: Field<i32> = Field::new(0x5E);
+pub const INST_ATTRIB_VALUE: Field<BitSet32> = Field::new(0x5E);
 /// Field ID for `underlying_id`.
 pub const UNDERLYING_ID: Field<u32> = Field::new(0x5F);
 /// Field ID for `market_depth_implied`.
@@ -326,9 +326,14 @@ pub const RAW_INSTRUMENT_ID_V1: Field<u32> = Field::new(0x32);
 pub const CHANNEL_ID_V1: Field<u16> = Field::new(0x1B);
 /// Field ID for `quantity_v1`.
 pub const QUANTITY_V1: Field<i32> = Field::new(0x3E);
+/// Field ID for `inst_attrib_value_v1`.
+pub const INST_ATTRIB_VALUE_V1: Field<i32> = Field::new(0x5E);
 
-pub(crate) fn registry_default(field_id: u16) -> Option<FieldDefault> {
+pub(crate) fn registry_default(field_id: u16, type_id: u8) -> Option<FieldDefault> {
     Some(match field_id {
+        id if id == INST_ATTRIB_VALUE_V1.id() && type_id == INST_ATTRIB_VALUE_V1.type_id() => {
+            FieldDefault::Max
+        }
         id if [
             CHANNEL_ID.id(),
             MIN_LOT_SIZE_ROUND_LOT.id(),
@@ -340,7 +345,6 @@ pub(crate) fn registry_default(field_id: u16) -> Option<FieldDefault> {
             IS_LAST.id(),
             STYPE_IN.id(),
             STYPE_OUT.id(),
-            INST_ATTRIB_VALUE.id(),
             MARKET_DEPTH_IMPLIED.id(),
             MARKET_DEPTH.id(),
             MARKET_SEGMENT_ID.id(),
@@ -414,4 +418,31 @@ pub(crate) fn registry_default(field_id: u16) -> Option<FieldDefault> {
         }
         _ => return None,
     })
+}
+
+pub(crate) fn v4_type_id(field_id: u16, pre_v4_type_id: u8) -> u8 {
+    match field_id {
+        id if id == LENGTH_V1.id() && pre_v4_type_id == LENGTH_V1.type_id() => LENGTH.type_id(),
+        id if id == RTYPE_V1.id() && pre_v4_type_id == RTYPE_V1.type_id() => RTYPE.type_id(),
+        id if id == INSTRUMENT_ID_V1.id() && pre_v4_type_id == INSTRUMENT_ID_V1.type_id() => {
+            INSTRUMENT_ID.type_id()
+        }
+        id if id == RAW_INSTRUMENT_ID_V1.id()
+            && pre_v4_type_id == RAW_INSTRUMENT_ID_V1.type_id() =>
+        {
+            RAW_INSTRUMENT_ID.type_id()
+        }
+        id if id == CHANNEL_ID_V1.id() && pre_v4_type_id == CHANNEL_ID_V1.type_id() => {
+            CHANNEL_ID.type_id()
+        }
+        id if id == QUANTITY_V1.id() && pre_v4_type_id == QUANTITY_V1.type_id() => {
+            QUANTITY.type_id()
+        }
+        id if id == INST_ATTRIB_VALUE_V1.id()
+            && pre_v4_type_id == INST_ATTRIB_VALUE_V1.type_id() =>
+        {
+            INST_ATTRIB_VALUE.type_id()
+        }
+        _ => pre_v4_type_id,
+    }
 }

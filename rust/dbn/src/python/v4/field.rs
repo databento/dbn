@@ -9,7 +9,7 @@ use crate::{
     record::days_to_date,
     v4::{
         fields::{DecodeField, Field, ScalarValue, ENUM_CHAR_ID},
-        types::{CStr, Char, Date, Decimal, EnumField, OpenEnum, TimestampNs},
+        types::{BitSet32, CStr, Char, Date, Decimal, EnumChar, EnumField, OpenEnum, TimestampNs},
     },
     FlagSet,
 };
@@ -214,6 +214,18 @@ impl PyFieldValue for Date {
 impl PyFieldValue for Char {
     fn value_to_py<'py>(value: c_char, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         char::from(value as u8).into_bound_py_any(py)
+    }
+}
+
+impl PyFieldValue for EnumChar {
+    fn value_to_py<'py>(value: c_char, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        Char::value_to_py(value, py)
+    }
+}
+
+impl PyFieldValue for BitSet32 {
+    fn value_to_py<'py>(value: u32, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        value.into_bound_py_any(py)
     }
 }
 

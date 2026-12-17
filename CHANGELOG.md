@@ -9,6 +9,7 @@
   `ref_date()` on `StatRec`
 - Added `ref_date` and `pretty_ref_date` to Python `RecordV4`. `pretty_ref_date`
   returns a `datetime.date`
+- Added DBN version 4 enum and bit set fields labeled by the stream layout
 
 ### Breaking changes
 - Changed `ts_ref` in version 4 `StatMsg` to an extension field, so `StatRec::raw_ts_ref()`

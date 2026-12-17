@@ -771,7 +771,7 @@ pub struct InstrumentDefMsg {
     /// Venue-specific instrument attributes.
     ///
     /// Refer to the [venue-specific documentation](https://databento.com/docs/venues-and-datasets).
-    #[dbn(fmt_binary)]
+    #[dbn(field_id = INST_ATTRIB_VALUE_V1, fmt_binary)]
     pub inst_attrib_value: i32,
     /// The `instrument_id` of the first underlying instrument.
     ///

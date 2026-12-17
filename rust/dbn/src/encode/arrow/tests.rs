@@ -4,12 +4,13 @@ use std::collections::HashMap;
 use std::io::{self, Write};
 use std::num::NonZeroUsize;
 use std::os::raw::c_char;
+use std::sync::Arc;
 
 use ::arrow::array::{
     Array, Date32Array, Float64Array, Int64Array, RecordBatch, StringArray,
     TimestampNanosecondArray, UInt32Array,
 };
-use ::arrow::datatypes::SchemaRef;
+use ::arrow::datatypes::{SchemaRef, UInt32Type};
 use ::arrow::ipc::reader::FileReader;
 use rstest::rstest;
 use time::macros::date;
@@ -795,6 +796,14 @@ fn encode_v3_and_v4<F: Format>(
     (v3_buf, v4_buf)
 }
 
+fn upgraded_inst_attrib_value(v3: u32) -> u32 {
+    if v3 == i32::MAX as u32 {
+        0
+    } else {
+        v3
+    }
+}
+
 fn assert_v4_matches_v3<F: Format>(dbn: &[u8], pretty_px: bool, symbol: Option<&str>) {
     let (v3, v4) = encode_v3_and_v4::<F>(dbn, pretty_px, symbol);
     let (v3_schema, v3_batch) = F::read(&v3);
@@ -810,11 +819,15 @@ fn assert_v4_matches_v3<F: Format>(dbn: &[u8], pretty_px: bool, symbol: Option<&
             continue;
         }
         let v4_column = v4_batch.column_by_name(name).unwrap();
-        let v3_column = ::arrow::compute::cast(
+        let mut v3_column = ::arrow::compute::cast(
             v3_batch.column_by_name(name).unwrap(),
             v4_column.data_type(),
         )
         .unwrap();
+        if name == "inst_attrib_value" {
+            let v3_values = v3_column.as_any().downcast_ref::<UInt32Array>().unwrap();
+            v3_column = Arc::new(v3_values.unary::<_, UInt32Type>(upgraded_inst_attrib_value));
+        }
         assert_eq!(v4_column, &v3_column, "{name}");
     }
 }

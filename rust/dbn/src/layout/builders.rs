@@ -269,6 +269,25 @@ impl<'a> RecordLayoutBuilder<'a> {
         self
     }
 
+    /// Places a fixed-width enum or bit set field at the cursor whose labels are
+    /// `label_defs[label_idx]`, as returned by [`StreamLayoutBuilder::label`].
+    ///
+    /// # Panics
+    /// Panics if `T` isn't an enum or bit set type, or if `T` has its own labels.
+    pub fn labeled_field<T: FixedWidth>(
+        &mut self,
+        f: Field<T>,
+        name: &str,
+        label_idx: u16,
+    ) -> &mut Self {
+        assert!(
+            fields::uses_label_def(T::TYPE_ID) && T::LABELS.is_none(),
+            "`{name}` takes no labels from the stream"
+        );
+        self.seq.scalar(f, name, label_idx);
+        self
+    }
+
     /// Places a C string field `width` bytes wide at the cursor.
     pub fn str_field(&mut self, f: Field<CStr>, name: &str, width: u16) -> &mut Self {
         self.seq.string(f, name, width);
@@ -808,5 +827,50 @@ mod tests {
         assert!(!find(fields::RAW_SYMBOL.id()).is_extension());
         assert_eq!(rec.base_record_size, 56);
         assert_eq!(rec.record_size(), 64);
+    }
+
+    #[test]
+    fn a_labeled_field_references_the_streams_label_def() {
+        let mut sb = StreamLayoutBuilder::new(1, 8);
+        let label_idx = sb.label(LabelDef {
+            name: "LastSaleType".to_owned(),
+            labels: [(u16::from(b'I'), "AUTO".to_owned())].into(),
+        });
+        let mut r = sb.layout_of::<crate::v4::TradeMsg>(rtype::MBP_0);
+        r.finish_base();
+        r.labeled_field(fields::SALE_CONDITION, "sale_condition", label_idx);
+        r.finish();
+        let layout = sb.build().unwrap();
+        let rec = layout.record_layout(rtype::MBP_0).unwrap();
+        let sale_condition = rec
+            .field_defs
+            .iter()
+            .find(|f| f.field_id == fields::SALE_CONDITION.id())
+            .unwrap();
+        assert_eq!(sale_condition.def_index, label_idx);
+        assert_eq!(
+            layout.label_defs[usize::from(label_idx)].name,
+            "LastSaleType"
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "takes no labels from the stream")]
+    fn a_labeled_field_needs_an_enum_or_bit_set() {
+        let mut sb = StreamLayoutBuilder::new(1, 8);
+        let mut r = sb.record(rtype::MBP_0, 0, "Sample");
+        r.labeled_field(
+            Field::<Char>::new(fields::SALE_CONDITION.id()),
+            "sale_condition",
+            0,
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "takes no labels from the stream")]
+    fn a_labeled_field_keeps_a_compiled_enums_labels() {
+        let mut sb = StreamLayoutBuilder::new(1, 8);
+        let mut r = sb.record(rtype::MBP_0, 0, "Sample");
+        r.labeled_field(fields::SIDE, "side", 0);
     }
 }

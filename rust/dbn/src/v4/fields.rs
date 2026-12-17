@@ -5,7 +5,9 @@ use std::{ffi::c_char, marker::PhantomData};
 use crate::{
     flags,
     v4::{
-        types::{CStr, Char, Date, Decimal, EnumField, Labels, OpenEnum, TimestampNs},
+        types::{
+            BitSet32, CStr, Char, Date, Decimal, EnumChar, EnumField, Labels, OpenEnum, TimestampNs,
+        },
         RecordHeader,
     },
     FlagSet,
@@ -129,6 +131,18 @@ impl DecodeField for Char {
     type Value<'a> = c_char;
     fn decode(bytes: &[u8], scale: i8) -> Option<c_char> {
         u8::decode(bytes, scale).map(|c| c as c_char)
+    }
+}
+impl DecodeField for BitSet32 {
+    type Value<'a> = u32;
+    fn decode(bytes: &[u8], scale: i8) -> Option<u32> {
+        u32::decode(bytes, scale)
+    }
+}
+impl DecodeField for EnumChar {
+    type Value<'a> = c_char;
+    fn decode(bytes: &[u8], scale: i8) -> Option<c_char> {
+        Char::decode(bytes, scale)
     }
 }
 impl DecodeField for FlagSet {
@@ -307,7 +321,7 @@ pub(crate) enum FieldDefault {
 }
 
 pub(crate) fn default_of(field_id: u16, type_id: u8) -> FieldDefault {
-    registry_default(field_id).unwrap_or(
+    registry_default(field_id, type_id).unwrap_or(
         if [Decimal::TYPE_ID, TimestampNs::TYPE_ID, Date::TYPE_ID].contains(&type_id) {
             FieldDefault::Max
         } else {
@@ -385,6 +399,12 @@ impl FieldType for Char {
 }
 impl FieldType for Date {
     const TYPE_ID: u8 = 0x0F;
+}
+impl FieldType for BitSet32 {
+    const TYPE_ID: u8 = BIT_SET_32_ID;
+}
+impl FieldType for EnumChar {
+    const TYPE_ID: u8 = ENUM_CHAR_ID;
 }
 impl FieldType for CStr {
     const TYPE_ID: u8 = CSTR_ID;
@@ -473,6 +493,8 @@ impl_fixed_width!(
     TimestampNs => u64,
     Date => u32,
     Char => c_char,
+    BitSet32 => u32,
+    EnumChar => c_char,
     FlagSet => FlagSet
 );
 

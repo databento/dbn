@@ -2282,10 +2282,10 @@ mod tests {
     fn test_v4_decode_resolved_skips_undeclared_rtype() -> Result<()> {
         use crate::{
             test_utils::{as_ref, trade_v4_with_sale_condition, trades_with_sale_condition},
-            v4::types::Char,
+            v4::types::EnumChar,
         };
 
-        let metadata = trades_with_sale_condition::<Char>();
+        let metadata = trades_with_sale_condition::<EnumChar>();
         let trade = trade_v4_with_sale_condition(&metadata, b"@");
         let mut encoded = Vec::new();
         crate::encode::dbn::v4::Encoder::new(&mut encoded, &metadata)?;

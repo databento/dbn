@@ -2,8 +2,10 @@ use std::{
     fs,
     io::{Read, Write},
     process,
+    sync::Arc,
 };
 
+use arrow::{array::AsArray, datatypes::UInt32Type};
 use assert_cmd::{cargo::cargo_bin_cmd, Command};
 use dbn::Schema;
 use predicates::{
@@ -1393,9 +1395,21 @@ fn v4_columnar_matches_v3(
             continue;
         }
         let v4_column = v4.column_by_name(name).unwrap();
-        let v3_column =
+        let mut v3_column =
             arrow::compute::cast(v3.column_by_name(name).unwrap(), v4_column.data_type()).unwrap();
+        if name == "inst_attrib_value" {
+            let v3_values = v3_column.as_primitive::<UInt32Type>();
+            v3_column = Arc::new(v3_values.unary::<_, UInt32Type>(upgraded_inst_attrib_value));
+        }
         assert_eq!(v4_column, &v3_column, "{name}");
+    }
+}
+
+fn upgraded_inst_attrib_value(v3: u32) -> u32 {
+    if v3 == i32::MAX as u32 {
+        0
+    } else {
+        v3
     }
 }
 
