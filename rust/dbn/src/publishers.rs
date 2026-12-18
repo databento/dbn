@@ -13,153 +13,160 @@ use crate::{Error, Result};
 #[non_exhaustive]
 #[repr(u16)]
 pub enum Venue {
-    /// CME Globex
+    /// CME Globex.
     Glbx = 1,
-    /// Nasdaq - All Markets
+    /// Nasdaq - All Markets.
     Xnas = 2,
-    /// Nasdaq Texas
+    /// Nasdaq Texas.
     Xbos = 3,
-    /// Nasdaq PSX
+    /// Nasdaq PSX.
     Xpsx = 4,
-    /// Cboe BZX U.S. Equities Exchange
+    /// Cboe BZX U.S. Equities Exchange.
     Bats = 5,
-    /// Cboe BYX U.S. Equities Exchange
+    /// Cboe BYX U.S. Equities Exchange.
     Baty = 6,
-    /// Cboe EDGA U.S. Equities Exchange
+    /// Cboe EDGA U.S. Equities Exchange.
     Edga = 7,
-    /// Cboe EDGX U.S. Equities Exchange
+    /// Cboe EDGX U.S. Equities Exchange.
     Edgx = 8,
     /// New York Stock Exchange, Inc.
     Xnys = 9,
     /// NYSE National, Inc.
     Xcis = 10,
-    /// NYSE American
+    /// NYSE American.
     Xase = 11,
-    /// NYSE Arca
+    /// NYSE Arca.
     Arcx = 12,
     /// NYSE Texas, Inc.
     Xchi = 13,
-    /// Investors Exchange
+    /// Investors Exchange.
     Iexg = 14,
-    /// FINRA/Nasdaq TRF Carteret
+    /// FINRA/Nasdaq TRF Carteret.
     Finn = 15,
-    /// FINRA/Nasdaq TRF Chicago
+    /// FINRA/Nasdaq TRF Chicago.
     Finc = 16,
-    /// FINRA/NYSE TRF
+    /// FINRA/NYSE TRF.
     Finy = 17,
-    /// MEMX LLC Equities
+    /// MEMX LLC Equities.
     Memx = 18,
-    /// MIAX Pearl Equities
+    /// MIAX Pearl Equities.
     Eprl = 19,
-    /// NYSE American Options
+    /// NYSE American Options.
     Amxo = 20,
-    /// BOX Options
+    /// BOX Options.
     Xbox = 21,
-    /// Cboe Options
+    /// Cboe Options.
     Xcbo = 22,
-    /// MIAX Emerald
+    /// MIAX Emerald.
     Emld = 23,
-    /// Cboe EDGX Options
+    /// Cboe EDGX Options.
     Edgo = 24,
-    /// Nasdaq GEMX
+    /// Nasdaq GEMX.
     Gmni = 25,
-    /// Nasdaq ISE
+    /// Nasdaq ISE.
     Xisx = 26,
-    /// Nasdaq MRX
+    /// Nasdaq MRX.
     Mcry = 27,
-    /// MIAX Options
+    /// MIAX Options.
     Xmio = 28,
-    /// NYSE Arca Options
+    /// NYSE Arca Options.
     Arco = 29,
-    /// Options Price Reporting Authority
+    /// Options Price Reporting Authority.
     Opra = 30,
-    /// MIAX Pearl
+    /// MIAX Pearl.
     Mprl = 31,
-    /// Nasdaq Options
+    /// Nasdaq Options.
     Xndq = 32,
-    /// Nasdaq Texas Options
+    /// Nasdaq Texas Options.
     Xbxo = 33,
-    /// Cboe C2 Options
+    /// Cboe C2 Options.
     C2Ox = 34,
-    /// Nasdaq PHLX
+    /// Nasdaq PHLX.
     Xphl = 35,
-    /// Cboe BZX Options
+    /// Cboe BZX Options.
     Bato = 36,
-    /// MEMX Options
+    /// MEMX Options.
     Mxop = 37,
-    /// ICE Europe Commodities
+    /// ICE Europe Commodities.
     Ifeu = 38,
-    /// ICE Endex
+    /// ICE Endex.
     Ndex = 39,
-    /// Databento US Equities - Consolidated
+    /// Databento US Equities - Consolidated.
     Dbeq = 40,
-    /// MIAX Sapphire
+    /// MIAX Sapphire.
     Sphr = 41,
     /// Long-Term Stock Exchange, Inc.
     Ltse = 42,
-    /// Off-Exchange Transactions - Listed Instruments
+    /// Off-Exchange Transactions - Listed Instruments.
     Xoff = 43,
-    /// IntelligentCross ASPEN Intelligent Bid/Offer
+    /// IntelligentCross ASPEN Intelligent Bid/Offer.
     Aspn = 44,
-    /// IntelligentCross ASPEN Maker/Taker
+    /// IntelligentCross ASPEN Maker/Taker.
     Asmt = 45,
-    /// IntelligentCross ASPEN Inverted
+    /// IntelligentCross ASPEN Inverted.
     Aspi = 46,
-    /// Databento US Equities - Consolidated
+    /// Databento US Equities - Consolidated.
     Equs = 47,
-    /// ICE Futures US
+    /// ICE Futures US.
     Ifus = 48,
-    /// ICE Europe Financials
+    /// ICE Europe Financials.
     Ifll = 49,
-    /// Eurex Exchange
+    /// Eurex Exchange.
     Xeur = 50,
-    /// European Energy Exchange
+    /// European Energy Exchange.
     Xeee = 51,
-    /// Cboe Futures Exchange
+    /// Cboe Futures Exchange.
     Xcbf = 52,
-    /// Blue Ocean ATS
+    /// Blue Ocean ATS.
     Ocea = 53,
-    /// MX2 Options
+    /// MX2 Options.
     Mxto = 54,
-    /// IEX Options LLC
+    /// IEX Options LLC.
     Iexo = 55,
-    /// Cboe Global Indices Feed
+    /// Cboe Global Indices Feed.
     Main = 56,
-    /// Texas Stock Exchange, LLC
+    /// Texas Stock Exchange, LLC.
     Txse = 57,
-    /// 24X National Exchange, LLC
+    /// 24X National Exchange, LLC.
     _24Eq = 58,
-    /// Consolidated Tape Association
+    /// Consolidated Tape Association (Unreleased).
+    #[doc(hidden)]
     Cta = 59,
-    /// Unlisted Trading Privileges
+    /// Unlisted Trading Privileges (Unreleased).
+    #[doc(hidden)]
     Utp = 60,
-    /// FINRA Alternative Display Facility
+    /// FINRA Alternative Display Facility.
     Xadf = 61,
-    /// CGIF Morgan Stanley Capital International
+    /// CGIF Morgan Stanley Capital International.
     Msci = 62,
-    /// CGIF FTSE Russell
+    /// CGIF FTSE Russell.
     Ftse = 63,
-    /// CGIF Intraday Net Asset Values
+    /// CGIF Intraday Net Asset Values.
     Inav = 64,
-    /// CGIF Morningstar
+    /// CGIF Morningstar.
     Mstar = 65,
-    /// CGIF Cryptocurrency
+    /// CGIF Cryptocurrency.
     Cccy = 66,
-    /// CGIF Cboe Global Indices
+    /// CGIF Cboe Global Indices.
     Cgi = 67,
-    /// CGIF Definitions
+    /// CGIF Definitions.
     Cdef = 68,
-    /// Tokyo Stock Exchange
+    /// Tokyo Stock Exchange (Unreleased).
+    #[doc(hidden)]
     Xtks = 69,
-    /// Tokyo Commodity Exchange
+    /// Tokyo Commodity Exchange (Unreleased).
+    #[doc(hidden)]
     Xtkt = 70,
-    /// Osaka Exchange
+    /// Osaka Exchange (Unreleased).
+    #[doc(hidden)]
     Xose = 71,
-    /// Databento Core Indices
+    /// Databento Core Indices.
     Dbix = 72,
-    /// Hong Kong Exchanges and Clearing
+    /// Hong Kong Exchanges and Clearing (Unreleased).
+    #[doc(hidden)]
     Xhkg = 73,
-    /// Hong Kong Futures Exchange
+    /// Hong Kong Futures Exchange (Unreleased).
+    #[doc(hidden)]
     Xhkf = 74,
 }
 
@@ -351,117 +358,123 @@ impl std::str::FromStr for Venue {
 #[non_exhaustive]
 #[repr(u16)]
 pub enum Dataset {
-    /// CME MDP 3.0 Market Data
+    /// CME MDP 3.0 Market Data.
     GlbxMdp3 = 1,
-    /// Nasdaq TotalView-ITCH
+    /// Nasdaq TotalView-ITCH.
     XnasItch = 2,
-    /// Nasdaq Texas TotalView-ITCH
+    /// Nasdaq Texas TotalView-ITCH.
     XbosItch = 3,
-    /// Nasdaq PSX TotalView-ITCH
+    /// Nasdaq PSX TotalView-ITCH.
     XpsxItch = 4,
-    /// Cboe BZX Depth
+    /// Cboe BZX Depth.
     BatsPitch = 5,
-    /// Cboe BYX Depth
+    /// Cboe BYX Depth.
     BatyPitch = 6,
-    /// Cboe EDGA Depth
+    /// Cboe EDGA Depth.
     EdgaPitch = 7,
-    /// Cboe EDGX Depth
+    /// Cboe EDGX Depth.
     EdgxPitch = 8,
-    /// NYSE Integrated
+    /// NYSE Integrated.
     XnysPillar = 9,
-    /// NYSE National Integrated
+    /// NYSE National Integrated.
     XcisPillar = 10,
-    /// NYSE American Integrated
+    /// NYSE American Integrated.
     XasePillar = 11,
-    /// NYSE Texas Integrated
+    /// NYSE Texas Integrated.
     XchiPillar = 12,
-    /// NYSE National BBO
+    /// NYSE National BBO.
     XcisBbo = 13,
-    /// NYSE National Trades
+    /// NYSE National Trades.
     XcisTrades = 14,
-    /// MEMX MEMOIR Depth
+    /// MEMX MEMOIR Depth.
     MemxMemoir = 15,
-    /// MIAX Pearl Depth
+    /// MIAX Pearl Depth.
     EprlDom = 16,
-    /// FINRA/Nasdaq TRF (DEPRECATED)
+    /// FINRA/Nasdaq TRF (Deprecated).
     #[deprecated(since = "0.17.0")]
     FinnNls = 17,
-    /// FINRA/NYSE TRF (DEPRECATED)
+    /// FINRA/NYSE TRF (Deprecated).
     #[deprecated(since = "0.17.0")]
     FinyTrades = 18,
-    /// OPRA Binary
+    /// OPRA Binary.
     OpraPillar = 19,
-    /// Databento US Equities Basic
+    /// Databento US Equities Basic.
     DbeqBasic = 20,
-    /// NYSE Arca Integrated
+    /// NYSE Arca Integrated.
     ArcxPillar = 21,
-    /// IEX TOPS
+    /// IEX TOPS.
     IexgTops = 22,
-    /// Databento US Equities Plus
+    /// Databento US Equities Plus.
     EqusPlus = 23,
-    /// NYSE BBO
+    /// NYSE BBO.
     XnysBbo = 24,
-    /// NYSE Trades
+    /// NYSE Trades.
     XnysTrades = 25,
-    /// Nasdaq QBBO
+    /// Nasdaq QBBO.
     XnasQbbo = 26,
-    /// Nasdaq NLS
+    /// Nasdaq NLS.
     XnasNls = 27,
-    /// ICE Europe Commodities iMpact
+    /// ICE Europe Commodities iMpact.
     IfeuImpact = 28,
-    /// ICE Endex iMpact
+    /// ICE Endex iMpact.
     NdexImpact = 29,
-    /// Databento US Equities (All Feeds)
+    /// Databento US Equities (All Feeds).
     EqusAll = 30,
-    /// Nasdaq Basic (NLS and QBBO)
+    /// Nasdaq Basic (NLS and QBBO).
     XnasBasic = 31,
-    /// Databento US Equities Summary
+    /// Databento US Equities Summary.
     EqusSummary = 32,
-    /// NYSE National Trades and BBO
+    /// NYSE National Trades and BBO.
     XcisTradesbbo = 33,
-    /// NYSE Trades and BBO
+    /// NYSE Trades and BBO.
     XnysTradesbbo = 34,
-    /// Databento US Equities Mini
+    /// Databento US Equities Mini.
     EqusMini = 35,
-    /// ICE Futures US iMpact
+    /// ICE Futures US iMpact.
     IfusImpact = 36,
-    /// ICE Europe Financials iMpact
+    /// ICE Europe Financials iMpact.
     IfllImpact = 37,
-    /// Eurex EOBI
+    /// Eurex EOBI.
     XeurEobi = 38,
-    /// European Energy Exchange EOBI
+    /// European Energy Exchange EOBI.
     XeeeEobi = 39,
-    /// CFE Depth
+    /// CFE Depth.
     XcbfPitch = 40,
-    /// Blue Ocean ATS MEMOIR Depth
+    /// Blue Ocean ATS MEMOIR Depth.
     OceaMemoir = 41,
-    /// Cboe Titanium Cboe Global Indices Feed
+    /// Cboe Titanium Cboe Global Indices Feed.
     MainCgif = 42,
-    /// US Equities Security Information Processor
+    /// US Equities Security Information Processor (Unreleased).
+    #[doc(hidden)]
     EqusSip = 43,
-    /// CGIF - Morgan Stanley Capital International
+    /// CGIF - Morgan Stanley Capital International.
     MsciCgif = 44,
-    /// CGIF - FTSE Russell
+    /// CGIF - FTSE Russell.
     FtseCgif = 45,
-    /// CGIF - Intraday Net Asset Values
+    /// CGIF - Intraday Net Asset Values.
     InavCgif = 46,
-    /// CGIF - Morningstar
+    /// CGIF - Morningstar.
     MstarCgif = 47,
-    /// CGIF - Cryptocurrency
+    /// CGIF - Cryptocurrency.
     CccyCgif = 48,
-    /// CGIF - Cboe Global Indices
+    /// CGIF - Cboe Global Indices.
     CgiCgif = 49,
-    /// Arrowhead FLEX
+    /// Arrowhead FLEX (Unreleased).
+    #[doc(hidden)]
     XtksFlex = 50,
-    /// JPX JGATE3.0-ITCH
+    /// JPX JGATE3.0-ITCH (Unreleased).
+    #[doc(hidden)]
     XtktItch = 51,
-    /// JPX JGATE3.0-ITCH
+    /// JPX JGATE3.0-ITCH (Unreleased).
+    #[doc(hidden)]
     XoseItch = 52,
-    /// Databento Core Indices
+    /// Databento Core Indices.
     DbixCore = 53,
-    /// HKEX Orion Securities Market (Unreleased)
+    /// HKEX Orion Securities Market (Unreleased).
+    #[doc(hidden)]
     XhkgOmdc = 54,
-    /// HKEX Orion Derivatives Market (Unreleased)
+    /// HKEX Orion Derivatives Market (Unreleased).
+    #[doc(hidden)]
     XhkfOmdd = 55,
 }
 
@@ -794,319 +807,351 @@ impl std::str::FromStr for Dataset {
 #[non_exhaustive]
 #[repr(u16)]
 pub enum Publisher {
-    /// CME Globex MDP 3.0
+    /// CME Globex MDP 3.0.
     GlbxMdp3Glbx = 1,
-    /// Nasdaq TotalView-ITCH
+    /// Nasdaq TotalView-ITCH.
     XnasItchXnas = 2,
-    /// Nasdaq Texas TotalView-ITCH
+    /// Nasdaq Texas TotalView-ITCH.
     XbosItchXbos = 3,
-    /// Nasdaq PSX TotalView-ITCH
+    /// Nasdaq PSX TotalView-ITCH.
     XpsxItchXpsx = 4,
-    /// Cboe BZX Depth
+    /// Cboe BZX Depth.
     BatsPitchBats = 5,
-    /// Cboe BYX Depth
+    /// Cboe BYX Depth.
     BatyPitchBaty = 6,
-    /// Cboe EDGA Depth
+    /// Cboe EDGA Depth.
     EdgaPitchEdga = 7,
-    /// Cboe EDGX Depth
+    /// Cboe EDGX Depth.
     EdgxPitchEdgx = 8,
-    /// NYSE Integrated
+    /// NYSE Integrated.
     XnysPillarXnys = 9,
-    /// NYSE National Integrated
+    /// NYSE National Integrated.
     XcisPillarXcis = 10,
-    /// NYSE American Integrated
+    /// NYSE American Integrated.
     XasePillarXase = 11,
-    /// NYSE Texas Integrated
+    /// NYSE Texas Integrated.
     XchiPillarXchi = 12,
-    /// NYSE National BBO
+    /// NYSE National BBO.
     XcisBboXcis = 13,
-    /// NYSE National Trades
+    /// NYSE National Trades.
     XcisTradesXcis = 14,
-    /// MEMX MEMOIR Depth
+    /// MEMX MEMOIR Depth.
     MemxMemoirMemx = 15,
-    /// MIAX Pearl Depth
+    /// MIAX Pearl Depth.
     EprlDomEprl = 16,
-    /// FINRA/Nasdaq TRF Carteret
+    /// FINRA/Nasdaq TRF Carteret.
     XnasNlsFinn = 17,
-    /// FINRA/Nasdaq TRF Chicago
+    /// FINRA/Nasdaq TRF Chicago.
     XnasNlsFinc = 18,
-    /// FINRA/NYSE TRF
+    /// FINRA/NYSE TRF.
     XnysTradesFiny = 19,
-    /// OPRA - NYSE American Options
+    /// OPRA - NYSE American Options.
     OpraPillarAmxo = 20,
-    /// OPRA - BOX Options
+    /// OPRA - BOX Options.
     OpraPillarXbox = 21,
-    /// OPRA - Cboe Options
+    /// OPRA - Cboe Options.
     OpraPillarXcbo = 22,
-    /// OPRA - MIAX Emerald
+    /// OPRA - MIAX Emerald.
     OpraPillarEmld = 23,
-    /// OPRA - Cboe EDGX Options
+    /// OPRA - Cboe EDGX Options.
     OpraPillarEdgo = 24,
-    /// OPRA - Nasdaq GEMX
+    /// OPRA - Nasdaq GEMX.
     OpraPillarGmni = 25,
-    /// OPRA - Nasdaq ISE
+    /// OPRA - Nasdaq ISE.
     OpraPillarXisx = 26,
-    /// OPRA - Nasdaq MRX
+    /// OPRA - Nasdaq MRX.
     OpraPillarMcry = 27,
-    /// OPRA - MIAX Options
+    /// OPRA - MIAX Options.
     OpraPillarXmio = 28,
-    /// OPRA - NYSE Arca Options
+    /// OPRA - NYSE Arca Options.
     OpraPillarArco = 29,
-    /// OPRA - Options Price Reporting Authority
+    /// OPRA - Options Price Reporting Authority.
     OpraPillarOpra = 30,
-    /// OPRA - MIAX Pearl
+    /// OPRA - MIAX Pearl.
     OpraPillarMprl = 31,
-    /// OPRA - Nasdaq Options
+    /// OPRA - Nasdaq Options.
     OpraPillarXndq = 32,
-    /// OPRA - Nasdaq Texas Options
+    /// OPRA - Nasdaq Texas Options.
     OpraPillarXbxo = 33,
-    /// OPRA - Cboe C2 Options
+    /// OPRA - Cboe C2 Options.
     OpraPillarC2Ox = 34,
-    /// OPRA - Nasdaq PHLX
+    /// OPRA - Nasdaq PHLX.
     OpraPillarXphl = 35,
-    /// OPRA - Cboe BZX Options
+    /// OPRA - Cboe BZX Options.
     OpraPillarBato = 36,
-    /// OPRA - MEMX Options
+    /// OPRA - MEMX Options.
     OpraPillarMxop = 37,
-    /// IEX TOPS
+    /// IEX TOPS.
     IexgTopsIexg = 38,
-    /// DBEQ Basic - NYSE Texas
+    /// DBEQ Basic - NYSE Texas.
     DbeqBasicXchi = 39,
-    /// DBEQ Basic - NYSE National
+    /// DBEQ Basic - NYSE National.
     DbeqBasicXcis = 40,
-    /// DBEQ Basic - IEX
+    /// DBEQ Basic - IEX.
     DbeqBasicIexg = 41,
-    /// DBEQ Basic - MIAX Pearl
+    /// DBEQ Basic - MIAX Pearl.
     DbeqBasicEprl = 42,
-    /// NYSE Arca Integrated
+    /// NYSE Arca Integrated.
     ArcxPillarArcx = 43,
-    /// NYSE BBO
+    /// NYSE BBO.
     XnysBboXnys = 44,
-    /// NYSE Trades
+    /// NYSE Trades.
     XnysTradesXnys = 45,
-    /// Nasdaq QBBO
+    /// Nasdaq QBBO.
     XnasQbboXnas = 46,
-    /// Nasdaq NLS
+    /// Nasdaq NLS.
     XnasNlsXnas = 47,
-    /// Databento US Equities Plus - NYSE Texas
+    /// Databento US Equities Plus - NYSE Texas.
     EqusPlusXchi = 48,
-    /// Databento US Equities Plus - NYSE National
+    /// Databento US Equities Plus - NYSE National.
     EqusPlusXcis = 49,
-    /// Databento US Equities Plus - IEX
+    /// Databento US Equities Plus - IEX.
     EqusPlusIexg = 50,
-    /// Databento US Equities Plus - MIAX Pearl
+    /// Databento US Equities Plus - MIAX Pearl.
     EqusPlusEprl = 51,
-    /// Databento US Equities Plus - Nasdaq
+    /// Databento US Equities Plus - Nasdaq.
     EqusPlusXnas = 52,
-    /// Databento US Equities Plus - NYSE
+    /// Databento US Equities Plus - NYSE.
     EqusPlusXnys = 53,
-    /// Databento US Equities Plus - FINRA/Nasdaq TRF Carteret
+    /// Databento US Equities Plus - FINRA/Nasdaq TRF Carteret.
     EqusPlusFinn = 54,
-    /// Databento US Equities Plus - FINRA/NYSE TRF
+    /// Databento US Equities Plus - FINRA/NYSE TRF.
     EqusPlusFiny = 55,
-    /// Databento US Equities Plus - FINRA/Nasdaq TRF Chicago
+    /// Databento US Equities Plus - FINRA/Nasdaq TRF Chicago.
     EqusPlusFinc = 56,
-    /// ICE Europe Commodities
+    /// ICE Europe Commodities.
     IfeuImpactIfeu = 57,
-    /// ICE Endex
+    /// ICE Endex.
     NdexImpactNdex = 58,
-    /// Databento US Equities Basic - Consolidated
+    /// Databento US Equities Basic - Consolidated.
     DbeqBasicDbeq = 59,
-    /// EQUS Plus - Consolidated
+    /// EQUS Plus - Consolidated.
     EqusPlusEqus = 60,
-    /// OPRA - MIAX Sapphire
+    /// OPRA - MIAX Sapphire.
     OpraPillarSphr = 61,
-    /// Databento US Equities (All Feeds) - NYSE Texas
+    /// Databento US Equities (All Feeds) - NYSE Texas.
     EqusAllXchi = 62,
-    /// Databento US Equities (All Feeds) - NYSE National
+    /// Databento US Equities (All Feeds) - NYSE National.
     EqusAllXcis = 63,
-    /// Databento US Equities (All Feeds) - IEX
+    /// Databento US Equities (All Feeds) - IEX.
     EqusAllIexg = 64,
-    /// Databento US Equities (All Feeds) - MIAX Pearl
+    /// Databento US Equities (All Feeds) - MIAX Pearl.
     EqusAllEprl = 65,
-    /// Databento US Equities (All Feeds) - Nasdaq
+    /// Databento US Equities (All Feeds) - Nasdaq.
     EqusAllXnas = 66,
-    /// Databento US Equities (All Feeds) - NYSE
+    /// Databento US Equities (All Feeds) - NYSE.
     EqusAllXnys = 67,
-    /// Databento US Equities (All Feeds) - FINRA/Nasdaq TRF Carteret
+    /// Databento US Equities (All Feeds) - FINRA/Nasdaq TRF Carteret.
     EqusAllFinn = 68,
-    /// Databento US Equities (All Feeds) - FINRA/NYSE TRF
+    /// Databento US Equities (All Feeds) - FINRA/NYSE TRF.
     EqusAllFiny = 69,
-    /// Databento US Equities (All Feeds) - FINRA/Nasdaq TRF Chicago
+    /// Databento US Equities (All Feeds) - FINRA/Nasdaq TRF Chicago.
     EqusAllFinc = 70,
-    /// Databento US Equities (All Feeds) - Cboe BZX
+    /// Databento US Equities (All Feeds) - Cboe BZX.
     EqusAllBats = 71,
-    /// Databento US Equities (All Feeds) - Cboe BYX
+    /// Databento US Equities (All Feeds) - Cboe BYX.
     EqusAllBaty = 72,
-    /// Databento US Equities (All Feeds) - Cboe EDGA
+    /// Databento US Equities (All Feeds) - Cboe EDGA.
     EqusAllEdga = 73,
-    /// Databento US Equities (All Feeds) - Cboe EDGX
+    /// Databento US Equities (All Feeds) - Cboe EDGX.
     EqusAllEdgx = 74,
-    /// Databento US Equities (All Feeds) - Nasdaq Texas
+    /// Databento US Equities (All Feeds) - Nasdaq Texas.
     EqusAllXbos = 75,
-    /// Databento US Equities (All Feeds) - Nasdaq PSX
+    /// Databento US Equities (All Feeds) - Nasdaq PSX.
     EqusAllXpsx = 76,
-    /// Databento US Equities (All Feeds) - MEMX
+    /// Databento US Equities (All Feeds) - MEMX.
     EqusAllMemx = 77,
-    /// Databento US Equities (All Feeds) - NYSE American
+    /// Databento US Equities (All Feeds) - NYSE American.
     EqusAllXase = 78,
-    /// Databento US Equities (All Feeds) - NYSE Arca
+    /// Databento US Equities (All Feeds) - NYSE Arca.
     EqusAllArcx = 79,
-    /// Databento US Equities (All Feeds) - Long-Term Stock Exchange
+    /// Databento US Equities (All Feeds) - Long-Term Stock Exchange.
     EqusAllLtse = 80,
-    /// Nasdaq Basic - Nasdaq
+    /// Nasdaq Basic - Nasdaq.
     XnasBasicXnas = 81,
-    /// Nasdaq Basic - FINRA/Nasdaq TRF Carteret
+    /// Nasdaq Basic - FINRA/Nasdaq TRF Carteret.
     XnasBasicFinn = 82,
-    /// Nasdaq Basic - FINRA/Nasdaq TRF Chicago
+    /// Nasdaq Basic - FINRA/Nasdaq TRF Chicago.
     XnasBasicFinc = 83,
-    /// ICE Europe - Off-Market Trades
+    /// ICE Europe - Off-Market Trades.
     IfeuImpactXoff = 84,
-    /// ICE Endex - Off-Market Trades
+    /// ICE Endex - Off-Market Trades.
     NdexImpactXoff = 85,
-    /// Nasdaq NLS - Nasdaq Texas
+    /// Nasdaq NLS - Nasdaq Texas.
     XnasNlsXbos = 86,
-    /// Nasdaq NLS - Nasdaq PSX
+    /// Nasdaq NLS - Nasdaq PSX.
     XnasNlsXpsx = 87,
-    /// Nasdaq Basic - Nasdaq Texas
+    /// Nasdaq Basic - Nasdaq Texas.
     XnasBasicXbos = 88,
-    /// Nasdaq Basic - Nasdaq PSX
+    /// Nasdaq Basic - Nasdaq PSX.
     XnasBasicXpsx = 89,
-    /// Databento US Equities Summary
+    /// Databento US Equities Summary.
     EqusSummaryEqus = 90,
-    /// NYSE National Trades and BBO
+    /// NYSE National Trades and BBO.
     XcisTradesbboXcis = 91,
-    /// NYSE Trades and BBO
+    /// NYSE Trades and BBO.
     XnysTradesbboXnys = 92,
-    /// Nasdaq Basic - Consolidated
+    /// Nasdaq Basic - Consolidated.
     XnasBasicEqus = 93,
-    /// Databento US Equities (All Feeds) - Consolidated
+    /// Databento US Equities (All Feeds) - Consolidated.
     EqusAllEqus = 94,
-    /// Databento US Equities Mini
+    /// Databento US Equities Mini.
     EqusMiniEqus = 95,
-    /// NYSE Trades - Consolidated
+    /// NYSE Trades - Consolidated.
     XnysTradesEqus = 96,
-    /// ICE Futures US
+    /// ICE Futures US.
     IfusImpactIfus = 97,
-    /// ICE Futures US - Off-Market Trades
+    /// ICE Futures US - Off-Market Trades.
     IfusImpactXoff = 98,
-    /// ICE Europe Financials
+    /// ICE Europe Financials.
     IfllImpactIfll = 99,
-    /// ICE Europe Financials - Off-Market Trades
+    /// ICE Europe Financials - Off-Market Trades.
     IfllImpactXoff = 100,
-    /// Eurex EOBI
+    /// Eurex EOBI.
     XeurEobiXeur = 101,
-    /// European Energy Exchange EOBI
+    /// European Energy Exchange EOBI.
     XeeeEobiXeee = 102,
-    /// Eurex EOBI - Off-Market Trades
+    /// Eurex EOBI - Off-Market Trades.
     XeurEobiXoff = 103,
-    /// European Energy Exchange EOBI - Off-Market Trades
+    /// European Energy Exchange EOBI - Off-Market Trades.
     XeeeEobiXoff = 104,
-    /// Cboe Futures Exchange (CFE)
+    /// Cboe Futures Exchange (CFE).
     XcbfPitchXcbf = 105,
-    /// Cboe Futures Exchange (CFE) - Off-Market Trades
+    /// Cboe Futures Exchange (CFE) - Off-Market Trades.
     XcbfPitchXoff = 106,
-    /// Blue Ocean ATS MEMOIR
+    /// Blue Ocean ATS MEMOIR.
     OceaMemoirOcea = 107,
-    /// OPRA - MEMX MX2 Options
+    /// OPRA - MEMX MX2 Options.
     OpraPillarMxto = 108,
-    /// OPRA - IEX Options LLC
+    /// OPRA - IEX Options LLC.
     OpraPillarIexo = 109,
-    /// Cboe Global Indices Feed
+    /// Cboe Global Indices Feed.
     MainCgifMain = 110,
-    /// US Equities SIP - NYSE American
+    /// US Equities SIP - NYSE American (Unreleased).
+    #[doc(hidden)]
     EqusSipXase = 111,
-    /// US Equities SIP - Nasdaq Texas
+    /// US Equities SIP - Nasdaq Texas (Unreleased).
+    #[doc(hidden)]
     EqusSipXbos = 112,
-    /// US Equities SIP - NYSE National
+    /// US Equities SIP - NYSE National (Unreleased).
+    #[doc(hidden)]
     EqusSipXcis = 113,
-    /// US Equities SIP - Texas Stock Exchange
+    /// US Equities SIP - Texas Stock Exchange (Unreleased).
+    #[doc(hidden)]
     EqusSipTxse = 114,
-    /// US Equities SIP - 24X National Exchange
+    /// US Equities SIP - 24X National Exchange (Unreleased).
+    #[doc(hidden)]
     EqusSip24Eq = 115,
-    /// US Equities SIP - MIAX Pearl
+    /// US Equities SIP - MIAX Pearl (Unreleased).
+    #[doc(hidden)]
     EqusSipEprl = 116,
-    /// US Equities SIP - Nasdaq ISE
+    /// US Equities SIP - Nasdaq ISE (Unreleased).
+    #[doc(hidden)]
     EqusSipXisx = 117,
-    /// US Equities SIP - Cboe EDGA
+    /// US Equities SIP - Cboe EDGA (Unreleased).
+    #[doc(hidden)]
     EqusSipEdga = 118,
-    /// US Equities SIP - Cboe EDGX
+    /// US Equities SIP - Cboe EDGX (Unreleased).
+    #[doc(hidden)]
     EqusSipEdgx = 119,
-    /// US Equities SIP - Long-Term Stock Exchange
+    /// US Equities SIP - Long-Term Stock Exchange (Unreleased).
+    #[doc(hidden)]
     EqusSipLtse = 120,
-    /// US Equities SIP - NYSE Texas
+    /// US Equities SIP - NYSE Texas (Unreleased).
+    #[doc(hidden)]
     EqusSipXchi = 121,
-    /// US Equities SIP - NYSE
+    /// US Equities SIP - NYSE (Unreleased).
+    #[doc(hidden)]
     EqusSipXnys = 122,
-    /// US Equities SIP - NYSE Arca
+    /// US Equities SIP - NYSE Arca (Unreleased).
+    #[doc(hidden)]
     EqusSipArcx = 123,
-    /// US Equities SIP - Nasdaq
+    /// US Equities SIP - Nasdaq (Unreleased).
+    #[doc(hidden)]
     EqusSipXnas = 124,
-    /// US Equities SIP - MEMX
+    /// US Equities SIP - MEMX (Unreleased).
+    #[doc(hidden)]
     EqusSipMemx = 125,
-    /// US Equities SIP - IEX
+    /// US Equities SIP - IEX (Unreleased).
+    #[doc(hidden)]
     EqusSipIexg = 126,
-    /// US Equities SIP - Nasdaq PSX
+    /// US Equities SIP - Nasdaq PSX (Unreleased).
+    #[doc(hidden)]
     EqusSipXpsx = 127,
-    /// US Equities SIP - Cboe BYX
+    /// US Equities SIP - Cboe BYX (Unreleased).
+    #[doc(hidden)]
     EqusSipBaty = 128,
-    /// US Equities SIP - Cboe BZX
+    /// US Equities SIP - Cboe BZX (Unreleased).
+    #[doc(hidden)]
     EqusSipBats = 129,
-    /// US Equities SIP - FINRA/Nasdaq TRF Carteret
+    /// US Equities SIP - FINRA/Nasdaq TRF Carteret (Unreleased).
+    #[doc(hidden)]
     EqusSipFinn = 130,
-    /// US Equities SIP - FINRA/NYSE TRF
+    /// US Equities SIP - FINRA/NYSE TRF (Unreleased).
+    #[doc(hidden)]
     EqusSipFiny = 131,
-    /// US Equities SIP - FINRA/Nasdaq TRF Chicago
+    /// US Equities SIP - FINRA/Nasdaq TRF Chicago (Unreleased).
+    #[doc(hidden)]
     EqusSipFinc = 132,
-    /// US Equities SIP - FINRA Alternative Display Facility
+    /// US Equities SIP - FINRA Alternative Display Facility (Unreleased).
+    #[doc(hidden)]
     EqusSipXadf = 133,
-    /// US Equities SIP - CTA
+    /// US Equities SIP - CTA (Unreleased).
+    #[doc(hidden)]
     EqusSipCta = 134,
-    /// US Equities SIP - UTP
+    /// US Equities SIP - UTP (Unreleased).
+    #[doc(hidden)]
     EqusSipUtp = 135,
-    /// CGIF - Morgan Stanley Capital International
+    /// CGIF - Morgan Stanley Capital International.
     MsciCgifMsci = 136,
-    /// CGIF - FTSE Russell
+    /// CGIF - FTSE Russell.
     FtseCgifFtse = 137,
-    /// CGIF - Intraday Net Asset Values
+    /// CGIF - Intraday Net Asset Values.
     InavCgifInav = 138,
-    /// CGIF - Morningstar
+    /// CGIF - Morningstar.
     MstarCgifMstar = 139,
-    /// CGIF - Cryptocurrency
+    /// CGIF - Cryptocurrency.
     CccyCgifCccy = 140,
-    /// CGIF - Cboe Global Indices
+    /// CGIF - Cboe Global Indices.
     CgiCgifCgi = 141,
-    /// CGIF - Definitions
+    /// CGIF - Definitions.
     MainCgifCdef = 142,
-    /// JPX - Tokyo Stock Exchange
+    /// JPX - Tokyo Stock Exchange (Unreleased).
+    #[doc(hidden)]
     XtksFlexXtks = 143,
-    /// JPX - Tokyo Commodity Exchange
+    /// JPX - Tokyo Commodity Exchange (Unreleased).
+    #[doc(hidden)]
     XtktItchXtkt = 144,
-    /// JPX - Osaka Exchange
+    /// JPX - Osaka Exchange (Unreleased).
+    #[doc(hidden)]
     XoseItchXose = 145,
-    /// CGIF - Main Feed
+    /// CGIF - Main Feed.
     DbixCoreMain = 146,
-    /// CGIF - Morgan Stanley Capital International
+    /// CGIF - Morgan Stanley Capital International.
     DbixCoreMsci = 147,
-    /// CGIF - FTSE Russell
+    /// CGIF - FTSE Russell.
     DbixCoreFtse = 148,
-    /// CGIF - Intraday Net Asset Values
+    /// CGIF - Intraday Net Asset Values.
     DbixCoreInav = 149,
-    /// CGIF - Morningstar
+    /// CGIF - Morningstar.
     DbixCoreMstar = 150,
-    /// CGIF - Cryptocurrency
+    /// CGIF - Cryptocurrency.
     DbixCoreCccy = 151,
-    /// CGIF - Cboe Global Indices
+    /// CGIF - Cboe Global Indices.
     DbixCoreCgi = 152,
-    /// CGIF - Definitions
+    /// CGIF - Definitions.
     DbixCoreCdef = 153,
-    /// HKEX - Hong Kong Securities Exchange (Unreleased)
+    /// HKEX - Hong Kong Securities Exchange (Unreleased).
+    #[doc(hidden)]
     XhkgOmdcXhkg = 154,
-    /// HKEX - Hong Kong Futures Exchange (Unreleased)
+    /// HKEX - Hong Kong Futures Exchange (Unreleased).
+    #[doc(hidden)]
     XhkfOmddXhkf = 155,
-    /// HKEX - Hong Kong Securities Exchange - Off-Market Trades (Unreleased)
+    /// HKEX - Hong Kong Securities Exchange - Off-Market Trades (Unreleased).
+    #[doc(hidden)]
     XhkgOmdcXoff = 156,
-    /// HKEX - Hong Kong Futures Exchange - Off-Market Trades (Unreleased)
+    /// HKEX - Hong Kong Futures Exchange - Off-Market Trades (Unreleased).
+    #[doc(hidden)]
     XhkfOmddXoff = 157,
 }
 
