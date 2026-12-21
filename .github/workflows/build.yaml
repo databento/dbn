@@ -3,7 +3,6 @@ name: build
 # Build and test dbn
 
 on:
-  pull_request:
   push:
 
 jobs:
