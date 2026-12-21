@@ -17,16 +17,10 @@ repository = "https://github.com/databento/dbn"
 license = "Apache-2.0"
 
 [workspace.dependencies]
-anyhow = "1.0.105"
 arrow = { version = "60", default-features = false }
 csv = "1.4"
-napi = { version = "3.17.0", features = ["napi8"] }
-napi-build = "2.7.0"
-napi-derive = "3.8.0"
 parquet = { version = "60", default-features = false }
 pyo3 = "0.29.3"
 rstest = "0.26.1"
-serde = { version = "1.0", features = ["derive"] }
-sync_wrapper = "1.0.3"
 time = "0.3.55"
 zstd = "0.14"

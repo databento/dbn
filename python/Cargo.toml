@@ -15,7 +15,7 @@ name = "databento_dbn" # Python modules can't contain dashes
 [dependencies]
 dbn = { path = "../rust/dbn", features = ["parquet", "python"] }
 pyo3.workspace = true
-sync_wrapper.workspace = true
+sync_wrapper = "1.0.3"
 time.workspace = true
 zstd.workspace = true
 

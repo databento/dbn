@@ -145,7 +145,7 @@ fn test_metadata() -> Metadata {
         stype_in: Some(SType::RawSymbol),
         stype_out: SType::InstrumentId,
         ts_out: false,
-        symbol_cstr_len: 22,
+        symbol_cstr_len: crate::compat::SYMBOL_CSTR_LEN_V3,
         symbols: vec!["ESM4".to_owned()],
         partial: vec![],
         not_found: vec![],

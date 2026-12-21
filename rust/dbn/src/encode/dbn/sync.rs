@@ -1,6 +1,6 @@
 use std::{
     io::{self, IoSlice, SeekFrom},
-    mem::{transmute, MaybeUninit},
+    mem::MaybeUninit,
     num::NonZeroU64,
 };
 
@@ -14,7 +14,7 @@ use crate::{
     NULL_STYPE, UNDEF_TIMESTAMP,
 };
 
-use super::{encode_symbol_intervals, MAX_SLICES, SYMBOLOGY_CHUNK_LEN, TS_OUT_LEN};
+use super::{encode_symbol_intervals, MAX_SLICES, SYMBOLOGY_CHUNK_LEN};
 
 /// Type for encoding files and streams in Databento Binary Encoding (DBN).
 pub struct Encoder<W>
@@ -158,25 +158,35 @@ where
             .as_ref()
             .filter(|_| lengths.has_layout)
             .map_or(0, crate::layout::wire::encoded_len);
-        super::calc_length(lengths, metadata, layout_len).0 as usize + crate::METADATA_PRELUDE_LEN
+        super::calc_length(lengths, metadata, layout_len).0 + crate::METADATA_PRELUDE_LEN
     }
 
     /// Encodes `metadata` into DBN.
     ///
     /// # Errors
-    /// This function returns an error if it fails to write to the underlying writer or
-    /// `metadata` is from a newer DBN version than is supported.
+    /// This function returns an error if it fails to write to the underlying writer,
+    /// `metadata` is from a newer DBN version than is supported, its symbology doesn't
+    /// match its version, its `symbol_cstr_len` doesn't suit its version, or it would
+    /// encode to more than `u32::MAX` bytes.
     pub fn encode(&mut self, metadata: &Metadata) -> Result<()> {
-        let lengths = super::metadata_lengths(metadata.version)?;
-        super::check_symbology(lengths, metadata)?;
-        let layout = super::encode_layout(lengths, metadata)?;
+        let plan = super::MetadataPlan::new(metadata)?;
+        self.encode_planned(metadata, &plan)
+    }
+
+    fn encode_planned(&mut self, metadata: &Metadata, plan: &super::MetadataPlan) -> Result<()> {
+        let super::MetadataPlan {
+            lengths,
+            symbol_cstr_len,
+            ref layout,
+            length_after_prelude: length,
+            end_padding,
+        } = *plan;
         let metadata_err = |e| Error::io(e, "writing DBN metadata");
         self.writer.write_all(b"DBN").map_err(metadata_err)?;
         self.writer
             // Never write version=0, which denotes legacy DBZ files
             .write_all(&[metadata.version.max(1)])
             .map_err(metadata_err)?;
-        let (length, end_padding) = super::calc_length(lengths, metadata, layout.len());
         self.writer
             .write_all(length.to_le_bytes().as_slice())
             .map_err(metadata_err)?;
@@ -198,7 +208,7 @@ where
             .map_err(metadata_err)?;
         if lengths.has_symbol_cstr_len {
             self.writer
-                .write_all(&(metadata.symbol_cstr_len as u16).to_le_bytes())
+                .write_all(&symbol_cstr_len.to_le_bytes())
                 .map_err(metadata_err)?;
         }
         // padding
@@ -208,7 +218,7 @@ where
         self.writer
             .write_all((layout.len() as u32).to_le_bytes().as_slice())
             .map_err(metadata_err)?;
-        self.writer.write_all(&layout).map_err(metadata_err)?;
+        self.writer.write_all(layout).map_err(metadata_err)?;
         if lengths.has_symbol_intervals {
             self.writer
                 .write_all(
@@ -230,7 +240,7 @@ where
         if end_padding > 0 {
             let padding = [0; 7];
             self.writer
-                .write_all(&padding[..end_padding as usize])
+                .write_all(&padding[..end_padding])
                 .map_err(metadata_err)?;
         }
 
@@ -413,6 +423,18 @@ where
     }
 }
 
+#[cfg(feature = "async")]
+impl MetadataEncoder<Vec<u8>> {
+    pub(super) fn encode_to_vec(metadata: &Metadata) -> Result<Vec<u8>> {
+        let plan = super::MetadataPlan::new(metadata)?;
+        let mut encoder = Self::new(Vec::with_capacity(
+            plan.length_after_prelude as usize + crate::METADATA_PRELUDE_LEN,
+        ));
+        encoder.encode_planned(metadata, &plan)?;
+        Ok(encoder.writer)
+    }
+}
+
 /// Type for encoding Databento Binary Encoding (DBN) records (not metadata).
 pub struct RecordEncoder<W>
 where
@@ -452,15 +474,8 @@ where
     }
 
     fn encode_records<R: DbnEncodable>(&mut self, records: &[R]) -> Result<()> {
-        for record in records {
-            crate::encode::record_bytes(record)?;
-        }
-        // SAFETY: DBN records have no implicit padding and are POD structs
-        let slice = unsafe {
-            std::slice::from_raw_parts::<u8>(records.as_ptr() as *const u8, size_of_val(records))
-        };
         self.writer
-            .write_all(slice)
+            .write_all(super::records_bytes(records)?)
             .map_err(|e| Error::io(e, format!("serializing {} records", records.len())))
     }
 
@@ -500,16 +515,13 @@ where
     }
 
     fn encode_record_ref_with_ts_out(&mut self, record: RecordRef, ts_out: u64) -> Result<()> {
-        let record_bytes = record.as_ref();
-        let new_length = [record_bytes[0]
-            .checked_add(TS_OUT_LEN)
-            .ok_or_else(|| Error::encode("record length overflow adding ts_out"))?];
+        let new_length = [super::length_with_ts_out(record)?];
         let ts_out_bytes = ts_out.to_le_bytes();
 
         let mut slices = [
-            IoSlice::new(&new_length),        // 1 byte (modified length)
-            IoSlice::new(&record_bytes[1..]), // rest of record (zero-copy)
-            IoSlice::new(&ts_out_bytes),      // 8 bytes
+            IoSlice::new(&new_length),
+            IoSlice::new(&record.as_ref()[1..]),
+            IoSlice::new(&ts_out_bytes),
         ];
 
         write_all_vectored(&mut self.writer, &mut slices)
@@ -517,37 +529,12 @@ where
     }
 
     fn encode_record_refs_with_ts_out(&mut self, records: &[RecordRef], ts_out: u64) -> Result<()> {
-        // Slices per record: modified length (1 byte), record body (var), ts_out (8 bytes)
-        const SLICES_PER_RECORD: usize = 3;
-        const BATCH_SIZE: usize = MAX_SLICES / SLICES_PER_RECORD;
-
-        let ts_out_bytes = ts_out.to_le_bytes();
-
-        for record_chunk in records.chunks(BATCH_SIZE) {
-            let mut lengths = [0u8; BATCH_SIZE];
-            let mut slices = [const { MaybeUninit::uninit() }; BATCH_SIZE * SLICES_PER_RECORD];
-
-            // Build IoSlice array: for each record, SLICES_PER_RECORD slices
-            for (i, (rec, len)) in record_chunk.iter().zip(lengths.iter_mut()).enumerate() {
-                let record_bytes = rec.as_ref();
-                *len = record_bytes[0]
-                    .checked_add(TS_OUT_LEN)
-                    .ok_or_else(|| Error::encode("record length overflow adding ts_out"))?;
-                let base = i * SLICES_PER_RECORD;
-                slices[base].write(IoSlice::new(std::slice::from_ref(len)));
-                slices[base + 1].write(IoSlice::new(&record_bytes[1..]));
-                slices[base + 2].write(IoSlice::new(&ts_out_bytes));
-            }
-
-            let slice_count = record_chunk.len() * SLICES_PER_RECORD;
-            // SAFETY: Every element up to `slice_count` has been initialized
-            let slices = unsafe {
-                transmute::<&mut [MaybeUninit<IoSlice<'_>>], &mut [IoSlice<'_>]>(
-                    &mut slices[..slice_count],
-                )
-            };
-
-            write_all_vectored(&mut self.writer, slices).map_err(|e| {
+        let ts_out = ts_out.to_le_bytes();
+        for chunk in records.chunks(super::TS_OUT_BATCH_LEN) {
+            let mut lengths = [0; super::TS_OUT_BATCH_LEN];
+            let mut slices = [const { MaybeUninit::uninit() }; MAX_SLICES];
+            let chunk_slices = super::ts_out_slices(chunk, &mut lengths, &ts_out, &mut slices)?;
+            write_all_vectored(&mut self.writer, chunk_slices).map_err(|e| {
                 Error::io(
                     e,
                     format!("encoding {} RecordRefs with ts_out", records.len()),
@@ -828,15 +815,12 @@ mod tests {
             .stype_out(SType::InstrumentId)
             .build();
         let metadata = with_layout_for_version(metadata);
-        let lengths = MetadataLengths::for_version(metadata.version).unwrap();
-        let layout = super::super::encode_layout(lengths, &metadata).unwrap();
-        let (calc_length, end_padding) =
-            super::super::calc_length(lengths, &metadata, layout.len());
+        let plan = super::super::MetadataPlan::new(&metadata).unwrap();
         let mut buffer = Vec::new();
         let mut encoder = MetadataEncoder::new(&mut buffer);
         encoder.encode(&metadata).unwrap();
         // plus 8 for prefix
-        assert_eq!(calc_length as usize + 8, buffer.len());
+        assert_eq!(plan.length_after_prelude as usize + 8, buffer.len());
         assert_eq!(
             MetadataEncoder::<Vec<u8>>::encoded_len(&metadata),
             buffer.len()
@@ -845,14 +829,15 @@ mod tests {
             assert_eq!(MetadataEncoder::<Vec<u8>>::MIN_ENCODED_SIZE, buffer.len());
         }
         if version < 3 {
-            assert_eq!(end_padding, 0);
+            assert_eq!(plan.end_padding, 0);
         } else {
             assert_eq!(buffer.len() % 8, 0);
         }
     }
 
     #[rstest]
-    fn test_metadata_calc_size_unconventional_length(#[values(1, 2, 3, 4)] version: u8) {
+    fn test_metadata_calc_size_unconventional_length() {
+        let version = crate::v4::DBN_VERSION;
         let mut metadata = MetadataBuilder::new()
             .version(version)
             .dataset(Dataset::XnasItch)
@@ -868,23 +853,20 @@ mod tests {
             .build();
         metadata.symbol_cstr_len = 50;
         let metadata = with_layout_for_version(metadata);
-        let lengths = MetadataLengths::for_version(metadata.version).unwrap();
-        let layout = super::super::encode_layout(lengths, &metadata).unwrap();
-        let (calc_length, end_padding) =
-            super::super::calc_length(lengths, &metadata, layout.len());
+        let plan = super::super::MetadataPlan::new(&metadata).unwrap();
         let mut buffer = Vec::new();
         let mut encoder = MetadataEncoder::new(&mut buffer);
         encoder.encode(&metadata).unwrap();
         // plus 8 for prefix
-        assert_eq!(calc_length as usize + 8, buffer.len());
+        assert_eq!(plan.length_after_prelude as usize + 8, buffer.len());
         assert_eq!(
             MetadataEncoder::<Vec<u8>>::encoded_len(&metadata),
             buffer.len()
         );
         if version < 3 {
-            assert_eq!(end_padding, 0);
+            assert_eq!(plan.end_padding, 0);
         } else {
-            assert!((1..8).contains(&end_padding));
+            assert!((1..8).contains(&plan.end_padding));
         }
     }
 
@@ -930,6 +912,58 @@ mod tests {
         assert_eq!(&buffer[body..body + expected.len()], expected.as_slice());
     }
 
+    #[rstest]
+    fn test_metadata_length_over_u32_max_fails(#[values(1, 2, 3, 4)] version: u8) {
+        let metadata = with_layout_for_version(
+            MetadataBuilder::new()
+                .version(version)
+                .dataset(Dataset::XnasItch)
+                .schema(Some(Schema::Mbo))
+                .start(1697240529000000000)
+                .stype_in(Some(SType::RawSymbol))
+                .stype_out(SType::InstrumentId)
+                .build(),
+        );
+        let lengths = MetadataLengths::for_version(version).unwrap();
+        assert!(super::super::checked_length(lengths, &metadata, 0).is_ok());
+        assert!(matches!(
+            super::super::checked_length(lengths, &metadata, u32::MAX as usize),
+            Err(Error::Encode(_))
+        ));
+    }
+
+    #[rstest]
+    #[case::v1_v2_width(1, crate::compat::SYMBOL_CSTR_LEN_V2)]
+    #[case::v2_v1_width(2, crate::compat::SYMBOL_CSTR_LEN_V1)]
+    #[case::v3_zero(3, 0)]
+    #[case::v3_truncates_to_v2_width(3, (1 << 16) + crate::compat::SYMBOL_CSTR_LEN_V2)]
+    #[case::v4_zero(crate::v4::DBN_VERSION, 0)]
+    #[case::v4_over_u16_max(crate::v4::DBN_VERSION, 1 << 16)]
+    fn test_encode_metadata_refuses_symbol_cstr_len(
+        #[case] version: u8,
+        #[case] symbol_cstr_len: usize,
+    ) {
+        let mut metadata = with_layout_for_version(
+            MetadataBuilder::new()
+                .version(version)
+                .dataset(Dataset::XnasItch)
+                .schema(Some(Schema::Mbo))
+                .start(1697240529000000000)
+                .stype_in(Some(SType::RawSymbol))
+                .stype_out(SType::InstrumentId)
+                .symbols(vec!["AAPL".to_owned(), "MSFT".to_owned()])
+                .build(),
+        );
+        metadata.symbol_cstr_len = symbol_cstr_len;
+
+        let mut buffer = Vec::new();
+        assert!(matches!(
+            MetadataEncoder::new(&mut buffer).encode(&metadata),
+            Err(Error::Encode(_))
+        ));
+        assert!(buffer.is_empty());
+    }
+
     #[test]
     fn test_encode_metadata_declares_the_symbology_length() {
         let mut metadata = v4_metadata();
@@ -944,16 +978,14 @@ mod tests {
             stype_out_symbol: "3403".to_owned(),
         }];
 
-        let lengths = MetadataLengths::for_version(metadata.version).unwrap();
-        let layout = super::super::encode_layout(lengths, &metadata).unwrap();
-        let (_, end_padding) = super::super::calc_length(lengths, &metadata, layout.len());
+        let plan = super::super::MetadataPlan::new(&metadata).unwrap();
         let mut buffer = Vec::new();
         MetadataEncoder::new(&mut buffer).encode(&metadata).unwrap();
 
-        let at = 8 + crate::METADATA_FIXED_LEN + mem::size_of::<u32>() + layout.len();
+        let at = 8 + crate::METADATA_FIXED_LEN + mem::size_of::<u32>() + plan.layout.len();
         let declared = u32::from_le_slice(&buffer[at..]) as usize;
         let body = at + mem::size_of::<u32>();
-        assert_eq!(declared, buffer.len() - body - end_padding as usize);
+        assert_eq!(declared, buffer.len() - body - plan.end_padding);
     }
 
     #[rstest]

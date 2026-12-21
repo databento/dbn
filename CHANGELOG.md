@@ -15,6 +15,15 @@
 - Changed `ts_ref` in version 4 `StatMsg` to an extension field, so `StatRec::raw_ts_ref()`
   now returns an `Option` and version 4 `StatMsg` no longer implements `StatRec`
 
+### Bug fixes
+- Fixed `MetadataEncoder` silently truncating the metadata length when the encoded
+  metadata exceeds `u32::MAX` bytes. It now returns an error before writing anything
+- Fixed `MetadataEncoder::encoded_len()` returning a wrapped length for metadata over
+  `u32::MAX` bytes
+- Fixed `MetadataEncoder` writing corrupt metadata when `symbol_cstr_len` differs from
+  the fixed width of DBN versions 1 to 3, or falls outside 1 to `u16::MAX` in version 4.
+  It now returns an error, where before a width of 0 panicked
+
 ## 0.78.0 - 2026-12-15
 
 ### Enhancements

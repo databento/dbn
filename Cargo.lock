@@ -618,7 +618,6 @@ dependencies = [
 name = "dbn-c"
 version = "0.78.0"
 dependencies = [
- "anyhow",
  "cbindgen",
  "dbn",
  "libc",
@@ -639,7 +638,6 @@ dependencies = [
  "parquet",
  "predicates",
  "rstest",
- "serde",
  "tempfile",
  "time",
 ]

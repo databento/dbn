@@ -16,7 +16,6 @@ crate-type = ["cdylib", "staticlib"]
 [dependencies]
 dbn = { path = "../rust/dbn", default-features = false }
 
-anyhow.workspace = true
 libc = "0.2.191"
 time.workspace = true
 
