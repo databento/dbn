@@ -18,13 +18,30 @@ pub(crate) fn upgrade_layout(ts_out: bool, schema: Option<Schema>) -> StreamLayo
         |rtype, r| {
             r.finish_base();
             for (f, name) in v3_only_fields(&v3.record_layouts, rtype) {
-                r.copy_field(f, name, &v3.label_defs);
+                r.copy_field(&as_v4_type(f), name, &v3.label_defs);
             }
             if ts_out {
                 r.field(fields::TS_OUT, "ts_out");
             }
         },
     )
+}
+
+fn as_v4_type(f: &FieldDef) -> FieldDef {
+    let type_id = fields::v4_type_id(f.field_id, f.type_id);
+    if type_id == f.type_id {
+        return *f;
+    }
+    FieldDef {
+        type_id,
+        size: fields::scalar_size(type_id).unwrap_or(f.size),
+        def_index: if fields::uses_label_def(type_id) {
+            FieldDef::UNDEF_LABEL_DEF
+        } else {
+            0
+        },
+        ..*f
+    }
 }
 
 fn v3_only_fields(v3: &[RecordLayout], rtype: u16) -> Vec<(&FieldDef, &str)> {
@@ -143,6 +160,13 @@ enum Op {
         signed: bool,
         has_undef_max: bool,
     },
+    Bits {
+        src_offset: u16,
+        dst_offset: u16,
+        size: u16,
+        signed: bool,
+        has_undef_max: bool,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -228,6 +252,21 @@ impl UpgradePlan {
                     };
                     to.copy_from_slice(&value.to_le_bytes()[..to.len()]);
                 }
+                Op::Bits {
+                    src_offset,
+                    dst_offset,
+                    size,
+                    signed,
+                    has_undef_max,
+                } => {
+                    let Some(from) = window(src, src_offset, size) else {
+                        continue;
+                    };
+                    if has_undef_max && read_int(from, signed) == int_range(size, signed).1 {
+                        continue;
+                    }
+                    dst[usize::from(dst_offset)..][..from.len()].copy_from_slice(from);
+                }
             }
         }
     }
@@ -236,7 +275,9 @@ impl UpgradePlan {
 impl Op {
     fn dst_offset(&self) -> u16 {
         match *self {
-            Self::Copy { dst_offset, .. } | Self::Int { dst_offset, .. } => dst_offset,
+            Self::Copy { dst_offset, .. }
+            | Self::Int { dst_offset, .. }
+            | Self::Bits { dst_offset, .. } => dst_offset,
         }
     }
 }
@@ -264,6 +305,15 @@ fn op_for(have: &FieldDef, want: &FieldDef) -> Option<Op> {
         });
     }
     let signed = int_signedness(have.type_id)?;
+    if have.size == want.size && is_bit_set(want.type_id) {
+        return Some(Op::Bits {
+            src_offset: have.offset,
+            dst_offset: want.offset,
+            size: want.size,
+            signed,
+            has_undef_max: fields::default_of(have.field_id, have.type_id) == FieldDefault::Max,
+        });
+    }
     if int_signedness(want.type_id)? != signed {
         return None;
     }
@@ -276,6 +326,16 @@ fn op_for(have: &FieldDef, want: &FieldDef) -> Option<Op> {
         signed,
         has_undef_max: undef_max,
     })
+}
+
+fn is_bit_set(type_id: u8) -> bool {
+    matches!(
+        type_id,
+        fields::BIT_SET_8_ID
+            | fields::BIT_SET_16_ID
+            | fields::BIT_SET_32_ID
+            | fields::BIT_SET_64_ID
+    )
 }
 
 fn int_signedness(type_id: u8) -> Option<bool> {
@@ -371,6 +431,9 @@ mod tests {
                         dst_size,
                         ..
                     } => (dst_offset, dst_size),
+                    Op::Bits {
+                        dst_offset, size, ..
+                    } => (dst_offset, size),
                 };
                 offset <= field.offset && field.offset < offset + size
             })
@@ -649,7 +712,8 @@ mod tests {
                 rtype::MBP_1,
                 rtype::TBBO,
                 rtype::INSTRUMENT_DEF,
-                rtype::IMBALANCE
+                rtype::IMBALANCE,
+                rtype::STATISTICS
             ]
         );
     }
@@ -663,6 +727,28 @@ mod tests {
             .unwrap();
         assert!(field.def().is_extension());
         assert_eq!(field.label_def().unwrap().name, "UserDefinedInstrument");
+    }
+
+    #[rstest]
+    #[case::undefined(i32::MAX, 0)]
+    #[case::bits(0b101, 0b101)]
+    #[case::high_bit(i32::MIN, 1 << 31)]
+    fn inst_attrib_value_upgrades_to_a_bit_set(#[case] value: i32, #[case] expected: u32) {
+        let layout = upgrade_layout(false, None);
+        let index = LayoutIndex::new(&layout, v4::layouts::default_layout()).unwrap();
+        let offset = index
+            .offset_of(rtype::INSTRUMENT_DEF, fields::INST_ATTRIB_VALUE)
+            .unwrap();
+        let upgrader = Upgrader::new(3, &layout, None);
+        let src = v3::InstrumentDefMsg {
+            inst_attrib_value: value,
+            ..Default::default()
+        };
+        let mut dst = [0; v4::MAX_RECORD_LEN];
+        upgrader.upgrade(src.as_ref(), &mut dst).unwrap().unwrap();
+        let start = usize::from(offset.offset());
+        let bits = u32::from_le_bytes(dst[start..start + 4].try_into().unwrap());
+        assert_eq!(bits, expected);
     }
 
     fn upgraded_rtype(version: u8, schema: Option<Schema>, src: &[u8]) -> crate::Result<u16> {

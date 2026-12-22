@@ -7,6 +7,11 @@ use std::marker::PhantomData;
 #[derive(Debug, Clone, Copy)]
 pub enum TimestampNs {}
 
+/// Marker for date fields expressed as the number of days since the UNIX epoch, which
+/// decode as `u32`. Uninhabited as it's only used as a type parameter.
+#[derive(Debug, Clone, Copy)]
+pub enum Date {}
+
 /// The dynamic-access carrier for a fixed-point value: a raw integer and its
 /// scale. `Fixed` is the wire `type_id` (`FieldDef.scale` gives the exponent);
 /// `Decimal` is what typed dynamic access returns.
@@ -85,6 +90,18 @@ where
 /// Uninhabited as it's only used as a type parameter.
 #[derive(Debug, Clone, Copy)]
 pub enum Char {}
+
+/// Marker for 32-bit bit set fields, which decode as `u32`. The stream layout can
+/// name the bits with a [`LabelDef`](crate::layout::LabelDef). Uninhabited as it's
+/// only used as a type parameter.
+#[derive(Debug, Clone, Copy)]
+pub enum BitSet32 {}
+
+/// Marker for C char enum fields, which decode as `c_char`. The stream layout can name
+/// the values with a [`LabelDef`](crate::layout::LabelDef). Uninhabited as it's only
+/// used as a type parameter.
+#[derive(Debug, Clone, Copy)]
+pub enum EnumChar {}
 
 /// Marker for null-terminated string fields. Uninhabited as it's only
 /// used as a type parameter. Width is declared in the `FieldDef`.

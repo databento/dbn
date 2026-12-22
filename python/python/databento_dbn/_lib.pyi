@@ -10309,10 +10309,14 @@ class RecordV4:
     def significant_imbalance(self) -> str | None: ...
     @property
     def trade_id(self) -> int | None: ...
+    @property
+    def ref_date(self) -> int | None: ...
+    @property
+    def pretty_ref_date(self) -> dt.date | None: ...
     def to_dict(
         self,
         pretty: bool = False,
-    ) -> dict[str, int | float | str | dt.datetime | None]:
+    ) -> dict[str, int | float | str | dt.datetime | dt.date | None]:
         """
         Return every field the record's stream declares, by the names the CSV encoder
         gives its columns. Enums and flags are their raw values.
@@ -10320,11 +10324,12 @@ class RecordV4:
         Parameters
         ----------
         pretty : bool, default False
-            Whether to convert prices to floats and timestamps to datetimes.
+            Whether to convert prices to floats, timestamps to datetimes, and day
+            counts to dates.
 
         Returns
         -------
-        dict[str, int | float | str | dt.datetime | None]
+        dict[str, int | float | str | dt.datetime | dt.date | None]
 
         """
 
@@ -10869,10 +10874,6 @@ class StatMsgV4(RecordV4):
     def ts_recv(self) -> int: ...
     @property
     def pretty_ts_recv(self) -> dt.datetime | None: ...
-    @property
-    def ts_ref(self) -> int: ...
-    @property
-    def pretty_ts_ref(self) -> dt.datetime | None: ...
     @property
     def price(self) -> int: ...
     @property

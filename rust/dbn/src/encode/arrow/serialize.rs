@@ -7,8 +7,8 @@
 use std::{collections::HashMap, ffi::c_char, sync::Arc};
 
 use arrow::array::{
-    ArrayRef, ArrowPrimitiveType, Float64Array, Int64Array, PrimitiveArray, StringArray,
-    TimestampNanosecondArray, UInt8Array,
+    ArrayRef, ArrowPrimitiveType, Date32Array, Float64Array, Int64Array, PrimitiveArray,
+    StringArray, TimestampNanosecondArray, UInt8Array,
 };
 use arrow::buffer::OffsetBuffer;
 use arrow::datatypes::{
@@ -78,6 +78,8 @@ pub trait ArrowField<V: ?Sized = Self> {
 /// A `#[dbn(unix_nanos)]` field: a nullable UTC nanosecond timestamp with
 /// `UNDEF_TIMESTAMP` and other values above `i64::MAX` as null.
 pub struct UnixNanos;
+
+pub(crate) struct UnixDays;
 
 /// A `#[dbn(fixed_price)]` field: nullable `Int64` with [`FIXED_PRICE_SCALE_KEY`]
 /// metadata, or `Float64` if `pretty_px`, with `UNDEF_PRICE` as null.
@@ -268,6 +270,22 @@ impl ArrowField<u64> for UnixNanos {
         let values = rows.iter().map(|r| i64::try_from(*get(r)).ok());
         let array = TimestampNanosecondArray::from_iter(values).with_timezone("UTC");
         out.push(Arc::new(array));
+    }
+}
+
+impl ArrowField<u32> for UnixDays {
+    fn fields(name: &str, _pretty_px: bool, out: &mut Vec<Field>) {
+        out.push(Field::new(name, DataType::Date32, true));
+    }
+
+    fn columns<R>(
+        rows: &[R],
+        get: impl Fn(&R) -> &u32 + Copy,
+        _pretty_px: bool,
+        out: &mut Vec<ArrayRef>,
+    ) {
+        let values = rows.iter().map(|r| i32::try_from(*get(r)).ok());
+        out.push(Arc::new(Date32Array::from_iter(values)));
     }
 }
 

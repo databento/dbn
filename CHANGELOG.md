@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.79.0 - 2026-12-21
+
+### Enhancements
+- Added a date field type to DBN version 4 for the number of days since the UNIX
+  epoch, with `UNDEF_DATE` as its null value
+- Added the `ref_date` extension field to version 4 `StatMsg` with `raw_ref_date()` and
+  `ref_date()` on `StatRec`
+- Added `ref_date` and `pretty_ref_date` to Python `RecordV4`. `pretty_ref_date`
+  returns a `datetime.date`
+- Added DBN version 4 enum and bit set fields labeled by the stream layout
+
+### Breaking changes
+- Changed `ts_ref` in version 4 `StatMsg` to an extension field, so `StatRec::raw_ts_ref()`
+  now returns an `Option` and version 4 `StatMsg` no longer implements `StatRec`
+
+### Bug fixes
+- Fixed `MetadataEncoder` silently truncating the metadata length when the encoded
+  metadata exceeds `u32::MAX` bytes. It now returns an error before writing anything
+- Fixed `MetadataEncoder::encoded_len()` returning a wrapped length for metadata over
+  `u32::MAX` bytes
+- Fixed `MetadataEncoder` writing corrupt metadata when `symbol_cstr_len` differs from
+  the fixed width of DBN versions 1 to 3, or falls outside 1 to `u16::MAX` in version 4.
+  It now returns an error, where before a width of 0 panicked
+
 ## 0.78.0 - 2026-12-15
 
 ### Enhancements

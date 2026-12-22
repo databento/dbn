@@ -12,7 +12,7 @@ use crate::{
     Error, Metadata, Result,
 };
 
-use super::{MAX_SLICES, TS_OUT_LEN};
+use super::MAX_SLICES;
 
 /// An async encoder for DBN streams.
 pub struct Encoder<W>
@@ -223,15 +223,12 @@ where
         record_ref: RecordRef<'_>,
         ts_out: u64,
     ) -> Result<()> {
-        let record_bytes = record_ref.as_ref();
-        let new_length = [record_bytes[0]
-            .checked_add(TS_OUT_LEN)
-            .ok_or_else(|| Error::encode("record length overflow adding ts_out"))?];
+        let new_length = [super::length_with_ts_out(record_ref)?];
         let ts_out_bytes = ts_out.to_le_bytes();
 
         let mut slices = [
             IoSlice::new(&new_length),
-            IoSlice::new(&record_bytes[1..]),
+            IoSlice::new(&record_ref.as_ref()[1..]),
             IoSlice::new(&ts_out_bytes),
         ];
 
@@ -265,15 +262,8 @@ where
     }
 
     async fn encode_records<R: DbnEncodable>(&mut self, records: &[R]) -> Result<()> {
-        for record in records {
-            crate::encode::record_bytes(record)?;
-        }
-        // SAFETY: DBN records have no implicit padding and are POD structs
-        let slice = unsafe {
-            std::slice::from_raw_parts::<u8>(records.as_ptr() as *const u8, size_of_val(records))
-        };
         self.writer
-            .write_all(slice)
+            .write_all(super::records_bytes(records)?)
             .await
             .map_err(|e| Error::io(e, format!("serializing {} records", records.len())))
     }
@@ -342,37 +332,12 @@ where
         record_refs: &[RecordRef<'_>],
         ts_out: u64,
     ) -> Result<()> {
-        // Slices per record: modified length (1 byte), record body (var), ts_out (8 bytes)
-        const SLICES_PER_RECORD: usize = 3;
-        const BATCH_SIZE: usize = MAX_SLICES / SLICES_PER_RECORD;
-
-        let ts_out_bytes = ts_out.to_le_bytes();
-
-        for record_chunk in record_refs.chunks(BATCH_SIZE) {
-            let mut lengths = [0u8; BATCH_SIZE];
-            let mut slices = [const { MaybeUninit::uninit() }; BATCH_SIZE * SLICES_PER_RECORD];
-
-            // Build IoSlice array: for each record, SLICES_PER_RECORD slices
-            for (i, (rec, len)) in record_chunk.iter().zip(lengths.iter_mut()).enumerate() {
-                let record_bytes = rec.as_ref();
-                *len = record_bytes[0]
-                    .checked_add(TS_OUT_LEN)
-                    .ok_or_else(|| Error::encode("record length overflow adding ts_out"))?;
-                let base = i * SLICES_PER_RECORD;
-                slices[base].write(IoSlice::new(std::slice::from_ref(len)));
-                slices[base + 1].write(IoSlice::new(&record_bytes[1..]));
-                slices[base + 2].write(IoSlice::new(&ts_out_bytes));
-            }
-
-            let slice_count = record_chunk.len() * SLICES_PER_RECORD;
-            // SAFETY: Every element up to `slice_count` has been initialized
-            let slices = unsafe {
-                std::mem::transmute::<&mut [MaybeUninit<IoSlice<'_>>], &mut [IoSlice<'_>]>(
-                    &mut slices[..slice_count],
-                )
-            };
-
-            write_all_vectored_async(&mut self.writer, slices)
+        let ts_out = ts_out.to_le_bytes();
+        for chunk in record_refs.chunks(super::TS_OUT_BATCH_LEN) {
+            let mut lengths = [0; super::TS_OUT_BATCH_LEN];
+            let mut slices = [const { MaybeUninit::uninit() }; MAX_SLICES];
+            let chunk_slices = super::ts_out_slices(chunk, &mut lengths, &ts_out, &mut slices)?;
+            write_all_vectored_async(&mut self.writer, chunk_slices)
                 .await
                 .map_err(|e| {
                     Error::io(
@@ -414,8 +379,10 @@ where
     /// Encodes `metadata` into DBN.
     ///
     /// # Errors
-    /// This function returns an error if it fails to write to the underlying writer or
-    /// `metadata` is from a newer DBN version than is supported.
+    /// This function returns an error if it fails to write to the underlying writer,
+    /// `metadata` is from a newer DBN version than is supported, its symbology doesn't
+    /// match its version, its `symbol_cstr_len` doesn't suit its version, or it would
+    /// encode to more than `u32::MAX` bytes.
     ///
     /// # Cancel safety
     /// This method is not cancellation safe. If this method is used in a
@@ -423,8 +390,7 @@ where
     /// metadata may have been partially written, but future calls will begin writing
     /// the encoded metadata from the beginning.
     pub async fn encode(&mut self, metadata: &Metadata) -> Result<()> {
-        let mut buf = Vec::with_capacity(super::MetadataEncoder::<Vec<u8>>::encoded_len(metadata));
-        super::MetadataEncoder::new(&mut buf).encode(metadata)?;
+        let buf = super::MetadataEncoder::encode_to_vec(metadata)?;
         self.writer
             .write_all(&buf)
             .await
@@ -494,6 +460,27 @@ mod tests {
         record::{MboMsg, RecordHeader, TradeMsg},
         Dataset, FlagSet, MappingInterval, MetadataBuilder, SType, Schema, SymbolMapping,
     };
+
+    #[tokio::test]
+    async fn test_encode_metadata_refuses_symbol_cstr_len() {
+        let mut metadata = MetadataBuilder::new()
+            .version(3)
+            .dataset(Dataset::XnasItch)
+            .schema(Some(Schema::Mbo))
+            .start(1697240529000000000)
+            .stype_in(Some(SType::RawSymbol))
+            .stype_out(SType::InstrumentId)
+            .symbols(vec!["AAPL".to_owned()])
+            .build();
+        metadata.symbol_cstr_len = 0;
+
+        let mut buffer = Vec::new();
+        assert!(matches!(
+            MetadataEncoder::new(&mut buffer).encode(&metadata).await,
+            Err(Error::Encode(_))
+        ));
+        assert!(buffer.is_empty());
+    }
 
     #[tokio::test]
     async fn test_encode_decode_metadata_identity() {

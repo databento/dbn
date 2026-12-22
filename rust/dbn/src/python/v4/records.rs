@@ -163,6 +163,7 @@ pub(super) static FIELD_INFOS: &[FieldInfo] = &[
     FieldInfo::new("unpaired_side", fields::UNPAIRED_SIDE),
     FieldInfo::new("significant_imbalance", fields::SIGNIFICANT_IMBALANCE),
     FieldInfo::new("trade_id", fields::TRADE_ID),
+    FieldInfo::date("ref_date", fields::REF_DATE),
 ];
 
 #[pyclass(

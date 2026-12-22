@@ -6,7 +6,8 @@ use crate::{
     enums::{SecurityUpdateAction, UserDefinedInstrument},
     pretty::{fmt_px, fmt_ts},
     record::{
-        c_chars_to_str, BidAskPair, ConsolidatedBidAskPair, HasRType, RecordHeader, WithTsOut,
+        c_chars_to_str, days_to_date, BidAskPair, ConsolidatedBidAskPair, HasRType, RecordHeader,
+        WithTsOut,
     },
     FlagSet, UNDEF_PRICE, UNDEF_TIMESTAMP,
 };
@@ -206,6 +207,23 @@ pub fn write_ts_field<W: io::Write, const PRETTY_TS: bool>(
         }
     } else {
         csv_writer.write_field(itoa::Buffer::new().format(ts))
+    }
+}
+
+pub fn write_date_field<W: io::Write, const PRETTY_TS: bool>(
+    csv_writer: &mut Writer<W>,
+    days: u32,
+) -> csv::Result<()> {
+    if PRETTY_TS {
+        match days_to_date(days) {
+            Some(date) => csv_writer.write_field(
+                date.format(crate::metadata::DATE_FORMAT)
+                    .unwrap_or_default(),
+            ),
+            None => csv_writer.write_field(""),
+        }
+    } else {
+        csv_writer.write_field(itoa::Buffer::new().format(days))
     }
 }
 

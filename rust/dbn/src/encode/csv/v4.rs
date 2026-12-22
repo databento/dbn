@@ -4,7 +4,9 @@ use std::io;
 
 use csv::Writer;
 
-use super::serialize::{write_c_char_field, write_px_field, write_ts_field, WriteField};
+use super::serialize::{
+    write_c_char_field, write_date_field, write_px_field, write_ts_field, WriteField,
+};
 use crate::{
     encode::resolved_layout::{ResolvedColumn, ResolvedStreamLayout},
     record::HasRType,
@@ -324,6 +326,7 @@ fn write_scalar<W: io::Write, const PRETTY_PX: bool, const PRETTY_TS: bool>(
         ScalarValue::F64(v) => writer.write_field(v.to_string()),
         ScalarValue::Decimal(px) => write_px_field::<_, PRETTY_PX>(writer, px.raw),
         ScalarValue::Timestamp(ts) => write_ts_field::<_, PRETTY_TS>(writer, ts),
+        ScalarValue::Date(days) => write_date_field::<_, PRETTY_TS>(writer, days),
         ScalarValue::Char(c) => write_c_char_field(writer, c),
         ScalarValue::Str(s) => writer.write_field(s),
     }
@@ -338,11 +341,12 @@ mod tests {
         decode::dbn::tests::{metadata_v4, trade_v4},
         encode::{csv, DbnEncodable, EncodeRecord, EncodeRecordTextExt},
         test_utils::{
-            as_ref, mbo_v3, mbo_v4, mbp10_v3, mbp10_v4, symbol_mapping_v3, symbol_mapping_v4,
-            trade_v4_with_sale_condition, trades_with_sale_condition,
+            as_ref, mbo_v3, mbo_v4, mbp10_v3, mbp10_v4, settlement_v4_with_refs, stats_with_refs,
+            symbol_mapping_v3, symbol_mapping_v4, trade_v4_with_sale_condition,
+            trades_with_sale_condition,
         },
         v4::types::Char,
-        Schema,
+        Schema, UNDEF_DATE, UNDEF_TIMESTAMP,
     };
 
     fn encode_v4<'a>(
@@ -461,6 +465,30 @@ mod tests {
             "{header}"
         );
         assert!(row.ends_with(&format!(",88,{expected}\n")), "{row}");
+    }
+
+    #[rstest]
+    #[case::raw(1_697_155_200_000_000_000, 19_643, false, "1697155200000000000,19643")]
+    #[case::pretty(
+        1_697_155_200_000_000_000,
+        19_643,
+        true,
+        "2023-10-13T00:00:00.000000000Z,2023-10-13"
+    )]
+    #[case::raw_undef(UNDEF_TIMESTAMP, UNDEF_DATE, false, "18446744073709551615,4294967295")]
+    #[case::pretty_undef(UNDEF_TIMESTAMP, UNDEF_DATE, true, ",")]
+    fn stat_refs_follow_compiled_fields(
+        #[case] ts_ref: u64,
+        #[case] ref_date: u32,
+        #[case] pretty_ts: bool,
+        #[case] expected: &str,
+    ) {
+        let metadata = stats_with_refs();
+        let buf = settlement_v4_with_refs(&metadata, ts_ref, ref_date);
+        let csv = encode_v4(&metadata, [as_ref(&buf)], b',', false, pretty_ts).unwrap();
+        let (header, row) = csv.split_once('\n').unwrap();
+        assert!(header.ends_with(",stat_flags,ts_ref,ref_date"), "{header}");
+        assert!(row.ends_with(&format!(",0,{expected}\n")), "{row}");
     }
 
     #[test]

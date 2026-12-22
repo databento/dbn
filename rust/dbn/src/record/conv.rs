@@ -145,6 +145,14 @@ pub fn ts_to_dt(ts: u64) -> Option<time::OffsetDateTime> {
     }
 }
 
+/// Parses a number of days since the UNIX epoch to a `Date`. Returns `None` if `days`
+/// contains the sentinel for a null date or is past the latest representable date.
+pub fn days_to_date(days: u32) -> Option<time::Date> {
+    time::OffsetDateTime::UNIX_EPOCH
+        .date()
+        .checked_add(time::Duration::days(i64::from(days)))
+}
+
 #[cfg(feature = "serde")]
 pub(crate) mod cstr_serde {
     use std::ffi::c_char;

@@ -3,7 +3,8 @@
 use std::io;
 
 use super::serialize::{
-    to_json_in_buf, to_json_with_sym_in_buf, write_c_char, write_px, write_ts, JsonSerialize,
+    to_json_in_buf, to_json_with_sym_in_buf, write_c_char, write_date, write_px, write_ts,
+    JsonSerialize,
 };
 use crate::{
     encode::resolved_layout::{ResolvedField, ResolvedStreamLayout, ResolvedValue},
@@ -332,6 +333,7 @@ fn write_scalar<S: Slot, const PRETTY_PX: bool, const PRETTY_TS: bool>(
         ScalarValue::F64(v) => v.write_json(slot.begin()),
         ScalarValue::Decimal(px) => write_px::<_, PRETTY_PX>(slot, px.raw),
         ScalarValue::Timestamp(ts) => write_ts::<_, PRETTY_TS>(slot, ts),
+        ScalarValue::Date(days) => write_date::<_, PRETTY_TS>(slot, days),
         ScalarValue::Char(c) => write_c_char(slot, c),
         ScalarValue::Str(s) => s.write_json(slot.begin()),
     }
@@ -347,11 +349,12 @@ mod tests {
         encode::{json, EncodeRecord, EncodeRecordTextExt},
         layout::FieldDef,
         test_utils::{
-            as_ref, mbo_v3, mbo_v4, mbp10_v3, mbp10_v4, symbol_mapping_v3, symbol_mapping_v4,
-            trade_v4_with_sale_condition, trades_with_sale_condition,
+            as_ref, mbo_v3, mbo_v4, mbp10_v3, mbp10_v4, settlement_v4_with_refs, stats_with_refs,
+            symbol_mapping_v3, symbol_mapping_v4, trade_v4_with_sale_condition,
+            trades_with_sale_condition,
         },
         v4::{fields, rtype, types::Char},
-        Schema,
+        Schema, UNDEF_DATE, UNDEF_TIMESTAMP,
     };
 
     fn encode_v4(
@@ -477,6 +480,41 @@ mod tests {
         // v4 trades drop `depth`, which is always 0
         v3_json.as_object_mut().unwrap().remove("depth").unwrap();
         assert_eq!(v4_json, v3_json);
+    }
+
+    #[rstest]
+    #[case::raw(
+        1_697_155_200_000_000_000,
+        19_643,
+        false,
+        r#""ts_ref":"1697155200000000000","ref_date":19643"#
+    )]
+    #[case::pretty(
+        1_697_155_200_000_000_000,
+        19_643,
+        true,
+        r#""ts_ref":"2023-10-13T00:00:00.000000000Z","ref_date":"2023-10-13""#
+    )]
+    #[case::raw_undef(
+        UNDEF_TIMESTAMP,
+        UNDEF_DATE,
+        false,
+        r#""ts_ref":"18446744073709551615","ref_date":4294967295"#
+    )]
+    #[case::pretty_undef(UNDEF_TIMESTAMP, UNDEF_DATE, true, r#""ts_ref":null,"ref_date":null"#)]
+    fn stat_refs_follow_compiled_fields(
+        #[case] ts_ref: u64,
+        #[case] ref_date: u32,
+        #[case] pretty_ts: bool,
+        #[case] expected: &str,
+    ) {
+        let metadata = stats_with_refs();
+        let buf = settlement_v4_with_refs(&metadata, ts_ref, ref_date);
+        let json = encode_v4(&metadata, as_ref(&buf), (false, false, pretty_ts)).unwrap();
+        assert!(
+            json.ends_with(&format!("\"stat_flags\":0,{expected}}}\n")),
+            "{json}"
+        );
     }
 
     #[rstest]

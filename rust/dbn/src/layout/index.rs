@@ -348,7 +348,7 @@ impl LayoutIndex {
     /// ```
     /// use dbn::{
     ///     layout::{LayoutIndex, StreamLayoutBuilder},
-    ///     v4::{self, fields, layouts::default_layout, rtype, types::Char, TradeMsg},
+    ///     v4::{self, fields, layouts::default_layout, rtype, types::EnumChar, TradeMsg},
     /// };
     ///
     /// let mut sb = StreamLayoutBuilder::new(1, dbn::SYMBOL_CSTR_LEN as u16);
@@ -358,7 +358,7 @@ impl LayoutIndex {
     /// trades.finish();
     /// let index = LayoutIndex::new(&sb.build()?, default_layout())?;
     ///
-    /// let sale_condition = index.rec_offset::<TradeMsg, Char>(fields::SALE_CONDITION)?;
+    /// let sale_condition = index.rec_offset::<TradeMsg, EnumChar>(fields::SALE_CONDITION)?;
     /// assert!(sale_condition.is_extension());
     /// # Ok::<_, dbn::Error>(())
     /// ```

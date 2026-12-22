@@ -171,6 +171,8 @@ pub const UNDEF_ORDER_SIZE: u32 = u32::MAX;
 pub const UNDEF_STAT_QUANTITY: i64 = v3::UNDEF_STAT_QUANTITY;
 /// The sentinel value for an unset or null timestamp.
 pub const UNDEF_TIMESTAMP: u64 = u64::MAX;
+/// The sentinel value for an unset or null date.
+pub const UNDEF_DATE: u32 = u32::MAX;
 /// The length in bytes of the largest record type.
 pub const MAX_RECORD_LEN: usize = std::mem::size_of::<WithTsOut<v3::InstrumentDefMsg>>();
 

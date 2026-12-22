@@ -18,6 +18,22 @@ const SYMBOLOGY_CHUNK_LEN: usize = 1 << 16;
 /// when appending a `ts_out` timestamp.
 const TS_OUT_LEN: u8 = (std::mem::size_of::<u64>() / crate::RecordHeader::LENGTH_MULTIPLIER) as u8;
 
+fn record_slices<'s, 'a, H: crate::record::RecordHeaderKind>(
+    records: &[crate::RecordRef<'a, H>],
+    slices: &'s mut [MaybeUninit<IoSlice<'a>>; MAX_SLICES],
+) -> &'s mut [IoSlice<'a>] {
+    assert!(records.len() <= MAX_SLICES);
+    for (elem, rec) in slices.iter_mut().zip(records) {
+        elem.write(IoSlice::from(*rec));
+    }
+    // SAFETY: every element up to `records.len()` was just initialized
+    unsafe {
+        transmute::<&mut [MaybeUninit<IoSlice<'a>>], &mut [IoSlice<'a>]>(
+            &mut slices[..records.len()],
+        )
+    }
+}
+
 fn write_records<W, H>(writer: &mut W, records: &[crate::RecordRef<'_, H>]) -> std::io::Result<()>
 where
     W: Write,
@@ -25,13 +41,7 @@ where
 {
     let mut slices = [const { MaybeUninit::uninit() }; MAX_SLICES];
     for chunk in records.chunks(MAX_SLICES) {
-        for (elem, rec) in slices.iter_mut().zip(chunk.iter()) {
-            elem.write(IoSlice::from(*rec));
-        }
-        let slices =
-            // SAFETY: every element up to `chunk.len()` was just initialized
-            unsafe { transmute::<&mut [MaybeUninit<IoSlice<'_>>], &mut [IoSlice<'_>]>(&mut slices[..chunk.len()]) };
-        crate::encode::io_utils::write_all_vectored(writer, slices)?;
+        crate::encode::io_utils::write_all_vectored(writer, record_slices(chunk, &mut slices))?;
     }
     Ok(())
 }
@@ -47,15 +57,55 @@ where
 {
     let mut slices = [const { MaybeUninit::uninit() }; MAX_SLICES];
     for chunk in records.chunks(MAX_SLICES) {
-        for (elem, rec) in slices.iter_mut().zip(chunk.iter()) {
-            elem.write(IoSlice::from(*rec));
-        }
-        let slices =
-            // SAFETY: every element up to `chunk.len()` was just initialized
-            unsafe { transmute::<&mut [MaybeUninit<IoSlice<'_>>], &mut [IoSlice<'_>]>(&mut slices[..chunk.len()]) };
-        crate::encode::io_utils::write_all_vectored_async(writer, slices).await?;
+        crate::encode::io_utils::write_all_vectored_async(
+            writer,
+            record_slices(chunk, &mut slices),
+        )
+        .await?;
     }
     Ok(())
+}
+
+const TS_OUT_SLICES_PER_RECORD: usize = 3;
+const TS_OUT_BATCH_LEN: usize = MAX_SLICES / TS_OUT_SLICES_PER_RECORD;
+
+fn length_with_ts_out(record: crate::RecordRef) -> crate::Result<u8> {
+    record.as_ref()[0]
+        .checked_add(TS_OUT_LEN)
+        .ok_or_else(|| crate::Error::encode("record length overflow adding ts_out"))
+}
+
+fn ts_out_slices<'s, 'a>(
+    records: &'a [crate::RecordRef<'a>],
+    lengths: &'a mut [u8; TS_OUT_BATCH_LEN],
+    ts_out: &'a [u8; 8],
+    slices: &'s mut [MaybeUninit<IoSlice<'a>>; MAX_SLICES],
+) -> crate::Result<&'s mut [IoSlice<'a>]> {
+    assert!(records.len() <= TS_OUT_BATCH_LEN);
+    for ((rec, len), [len_slice, body_slice, ts_out_slice]) in records
+        .iter()
+        .zip(lengths.iter_mut())
+        .zip(slices.as_chunks_mut::<TS_OUT_SLICES_PER_RECORD>().0)
+    {
+        *len = length_with_ts_out(*rec)?;
+        let len: &'a u8 = len;
+        len_slice.write(IoSlice::new(std::slice::from_ref(len)));
+        body_slice.write(IoSlice::new(&rec.as_ref()[1..]));
+        ts_out_slice.write(IoSlice::new(ts_out));
+    }
+    let slice_count = records.len() * TS_OUT_SLICES_PER_RECORD;
+    // SAFETY: every element up to `slice_count` was just initialized
+    Ok(unsafe {
+        transmute::<&mut [MaybeUninit<IoSlice<'a>>], &mut [IoSlice<'a>]>(&mut slices[..slice_count])
+    })
+}
+
+fn records_bytes<R: crate::encode::DbnEncodable>(records: &[R]) -> crate::Result<&[u8]> {
+    for record in records {
+        crate::encode::record_bytes(record)?;
+    }
+    // SAFETY: DBN records have no implicit padding and are POD structs
+    Ok(unsafe { std::slice::from_raw_parts::<u8>(records.as_ptr().cast(), size_of_val(records)) })
 }
 
 fn check_pre_v4(metadata: &crate::Metadata) -> crate::Result<()> {
@@ -95,14 +145,36 @@ fn layout_of<'a>(
     }
 }
 
-fn encode_layout(lengths: &MetadataLengths, metadata: &crate::Metadata) -> crate::Result<Vec<u8>> {
+fn check_symbol_cstr_len(metadata: &crate::Metadata) -> crate::Result<u16> {
+    let symbol_cstr_len = metadata.symbol_cstr_len;
+    if metadata.version < crate::v4::DBN_VERSION {
+        let expected = crate::compat::version_symbol_cstr_len(metadata.version);
+        if symbol_cstr_len != expected {
+            return Err(crate::Error::encode(format!(
+                "DBN version {} symbols are {expected} bytes, not {symbol_cstr_len}",
+                metadata.version
+            )));
+        }
+    }
+    u16::try_from(symbol_cstr_len)
+        .ok()
+        .filter(|&len| len > 0)
+        .ok_or_else(|| {
+            crate::Error::encode(format!(
+                "symbol_cstr_len {symbol_cstr_len} is outside 1 to {}",
+                u16::MAX
+            ))
+        })
+}
+
+fn encode_layout(
+    lengths: &MetadataLengths,
+    metadata: &crate::Metadata,
+    symbol_cstr_len: u16,
+) -> crate::Result<Vec<u8>> {
     let mut buf = Vec::new();
     if let Some(layout) = layout_of(lengths, metadata)? {
-        crate::layout::validate_for_metadata(
-            layout,
-            metadata.symbol_cstr_len as u16,
-            metadata.ts_out,
-        )?;
+        crate::layout::validate_for_metadata(layout, symbol_cstr_len, metadata.ts_out)?;
         crate::layout::wire::encode(&mut buf, layout)?;
     }
     Ok(buf)
@@ -186,19 +258,59 @@ fn calc_length(
     lengths: &MetadataLengths,
     metadata: &crate::Metadata,
     layout_len: usize,
-) -> (u32, u32) {
+) -> (usize, usize) {
     let length_prefixes =
         std::mem::size_of::<u32>() * if lengths.has_symbol_intervals { 2 } else { 1 };
-    let needed_len = (crate::METADATA_FIXED_LEN
+    let needed_len = crate::METADATA_FIXED_LEN
         + length_prefixes
         + layout_len
-        + symbology_length(lengths, metadata)) as u32;
+        + symbology_length(lengths, metadata);
     let rem = needed_len % 8;
     if !lengths.should_pad_to_8 || rem == 0 {
         (needed_len, 0)
     } else {
         let end_padding = 8 - rem;
         (needed_len + end_padding, end_padding)
+    }
+}
+
+fn checked_length(
+    lengths: &MetadataLengths,
+    metadata: &crate::Metadata,
+    layout_len: usize,
+) -> crate::Result<(u32, usize)> {
+    let (length, end_padding) = calc_length(lengths, metadata, layout_len);
+    let length = u32::try_from(length).map_err(|_| {
+        crate::Error::encode(format!(
+            "DBN metadata of {length} bytes exceeds the maximum of {} bytes",
+            u32::MAX
+        ))
+    })?;
+    Ok((length, end_padding))
+}
+
+struct MetadataPlan {
+    lengths: &'static MetadataLengths,
+    symbol_cstr_len: u16,
+    layout: Vec<u8>,
+    length_after_prelude: u32,
+    end_padding: usize,
+}
+
+impl MetadataPlan {
+    fn new(metadata: &crate::Metadata) -> crate::Result<Self> {
+        let lengths = metadata_lengths(metadata.version)?;
+        check_symbology(lengths, metadata)?;
+        let symbol_cstr_len = check_symbol_cstr_len(metadata)?;
+        let layout = encode_layout(lengths, metadata, symbol_cstr_len)?;
+        let (length, end_padding) = checked_length(lengths, metadata, layout.len())?;
+        Ok(Self {
+            lengths,
+            symbol_cstr_len,
+            layout,
+            length_after_prelude: length,
+            end_padding,
+        })
     }
 }
 

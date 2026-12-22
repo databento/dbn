@@ -5,10 +5,12 @@ use std::os::raw::c_char;
 use num_enum::TryFromPrimitive;
 
 use crate::{
-    pretty::px_to_f64, record::ts_to_dt, Action, BidAskPair, ConsolidatedBidAskPair, Error,
-    ErrorCode, FlagSet, InstrumentClass, MatchAlgorithm, Record, Result, SType, Schema,
-    SecurityUpdateAction, Side, StatType, StatUpdateAction, StatusAction, StatusReason, SystemCode,
-    SystemMsg, TradingEvent, TriState, UserDefinedInstrument,
+    pretty::px_to_f64,
+    record::{days_to_date, ts_to_dt},
+    Action, BidAskPair, ConsolidatedBidAskPair, Error, ErrorCode, FlagSet, InstrumentClass,
+    MatchAlgorithm, Record, Result, SType, Schema, SecurityUpdateAction, Side, StatType,
+    StatUpdateAction, StatusAction, StatusReason, SystemCode, SystemMsg, TradingEvent, TriState,
+    UserDefinedInstrument,
 };
 
 /// Accessors for the fields of [`MboMsg`](crate::MboMsg) records from any DBN
@@ -1309,17 +1311,15 @@ pub trait ImbalanceRec: Record {
 
 /// Accessors for the fields of [`StatMsg`](crate::StatMsg) records from any DBN
 /// version.
+///
+/// The version 4 struct holds only some of its fields, so in version 4 a
+/// [`Ref`](crate::v4::Ref) implements this trait.
 pub trait StatRec: Record {
     /// The capture-server-received timestamp expressed as the number of nanoseconds
     /// since the UNIX epoch.
     ///
     /// See [ts_recv](https://databento.com/docs/conventions/common-fields-enums-types#ts-recv).
     fn raw_ts_recv(&self) -> u64;
-
-    /// The reference timestamp of the statistic value expressed as the number of
-    /// nanoseconds since the UNIX epoch. Will be [`UNDEF_TIMESTAMP`](crate::UNDEF_TIMESTAMP) when
-    /// unused.
-    fn raw_ts_ref(&self) -> u64;
 
     /// The value for price statistics where every 1 unit corresponds to 1e-9, i.e.
     /// 1/1,000,000,000 or 0.000000001. Will be [`UNDEF_PRICE`](crate::UNDEF_PRICE)
@@ -1355,16 +1355,31 @@ pub trait StatRec: Record {
     /// Additional flags associate with certain stat types.
     fn stat_flags(&self) -> u8;
 
+    /// The reference timestamp of the statistic value expressed as the number of nanoseconds since the
+    /// UNIX epoch, or `None` if the record doesn't hold `ts_ref`.
+    fn raw_ts_ref(&self) -> Option<u64>;
+
+    /// Parses the reference timestamp of the statistic value into a datetime. Returns `None` if the
+    /// record doesn't hold `ts_ref` or it contains the sentinel for a null
+    /// timestamp.
+    fn ts_ref(&self) -> Option<time::OffsetDateTime> {
+        self.raw_ts_ref().and_then(ts_to_dt)
+    }
+
+    /// The reference date of the statistic value expressed as the number of days since the UNIX
+    /// epoch, or `None` if the record doesn't hold `ref_date`.
+    fn raw_ref_date(&self) -> Option<u32>;
+
+    /// Parses the reference date of the statistic value into a date. Returns `None` if the record
+    /// doesn't hold `ref_date` or it contains the sentinel for a null date.
+    fn ref_date(&self) -> Option<time::Date> {
+        self.raw_ref_date().and_then(days_to_date)
+    }
+
     /// Parses the capture-server-received timestamp into a datetime.
     /// Returns `None` if `ts_recv` contains the sentinel for a null timestamp.
     fn ts_recv(&self) -> Option<time::OffsetDateTime> {
         ts_to_dt(self.raw_ts_recv())
-    }
-
-    /// Parses the reference timestamp of the statistic value into a datetime.
-    /// Returns `None` if `ts_ref` contains the sentinel for a null timestamp.
-    fn ts_ref(&self) -> Option<time::OffsetDateTime> {
-        ts_to_dt(self.raw_ts_ref())
     }
 
     /// Converts the value for price statistics to a floating point.

@@ -5,8 +5,8 @@ use crate::{
     record::{c_chars_to_str, ts_to_dt},
     BboRec, BidAskPair, CbboRec, Cmbp1Rec, ConsolidatedBidAskPair, Error, ErrorRec, FlagSet,
     ImbalanceRec, InstrumentClass, InstrumentDefRec, MatchAlgorithm, MboRec, Mbp10Rec, Mbp1Rec,
-    OhlcvRec, Result, SType, SecurityUpdateAction, Side, StatRec, StatusRec, SymbolMappingRec,
-    SystemRec, TradeRec, UserDefinedInstrument,
+    OhlcvRec, Result, SType, SecurityUpdateAction, Side, StatRec, StatType, StatUpdateAction,
+    StatusRec, SymbolMappingRec, SystemRec, TradeRec, UserDefinedInstrument,
 };
 
 use super::*;
@@ -1104,55 +1104,48 @@ impl ImbalanceRec for Ref<'_, ImbalanceMsg> {
     }
 }
 
-impl StatRec for StatMsg {
-    #[inline]
-    fn raw_ts_recv(&self) -> u64 {
-        self.ts_recv
+impl StatMsg {
+    /// Parses the capture-server-received timestamp into a datetime.
+    /// Returns `None` if `ts_recv` contains the sentinel for a null timestamp.
+    pub fn ts_recv(&self) -> Option<time::OffsetDateTime> {
+        ts_to_dt(self.ts_recv)
     }
 
-    #[inline]
-    fn raw_ts_ref(&self) -> u64 {
-        self.ts_ref
+    /// Converts the value for price statistics to a floating point.
+    ///
+    /// `UNDEF_PRICE` will be converted to NaN.
+    ///
+    /// <div class="warning">
+    /// This may introduce floating-point error.
+    /// </div>
+    pub fn price_f64(&self) -> f64 {
+        px_to_f64(self.price)
     }
 
-    #[inline]
-    fn price(&self) -> i64 {
-        self.price
+    /// Parses the difference between `ts_recv` and the matching-engine-sending timestamp into a duration.
+    pub fn ts_in_delta(&self) -> time::Duration {
+        time::Duration::new(0, self.ts_in_delta)
     }
 
-    #[inline]
-    fn quantity(&self) -> i64 {
-        self.quantity
+    /// Parses the type of statistic value into an enum.
+    ///
+    /// # Errors
+    /// This function returns an error if the `stat_type` field does not
+    /// contain a valid [`StatType`].
+    pub fn stat_type(&self) -> crate::Result<StatType> {
+        StatType::try_from(self.stat_type)
+            .map_err(|_| Error::conversion::<StatType>(format_args!("{:#04X}", self.stat_type)))
     }
 
-    #[inline]
-    fn sequence(&self) -> u32 {
-        self.sequence
-    }
-
-    #[inline]
-    fn raw_ts_in_delta(&self) -> i32 {
-        self.ts_in_delta
-    }
-
-    #[inline]
-    fn raw_stat_type(&self) -> u16 {
-        self.stat_type
-    }
-
-    #[inline]
-    fn channel_id(&self) -> u8 {
-        self.channel_id
-    }
-
-    #[inline]
-    fn raw_update_action(&self) -> u8 {
-        self.update_action
-    }
-
-    #[inline]
-    fn stat_flags(&self) -> u8 {
-        self.stat_flags
+    /// Parses the update action into an enum.
+    ///
+    /// # Errors
+    /// This function returns an error if the `update_action` field does not
+    /// contain a valid [`StatUpdateAction`].
+    pub fn update_action(&self) -> crate::Result<StatUpdateAction> {
+        StatUpdateAction::try_from(self.update_action).map_err(|_| {
+            Error::conversion::<StatUpdateAction>(format_args!("{:#04X}", self.update_action))
+        })
     }
 }
 
@@ -1163,11 +1156,6 @@ impl StatRec for Ref<'_, StatMsg> {
     }
 
     #[inline]
-    fn raw_ts_ref(&self) -> u64 {
-        self.ts_ref
-    }
-
-    #[inline]
     fn price(&self) -> i64 {
         self.price
     }
@@ -1205,6 +1193,16 @@ impl StatRec for Ref<'_, StatMsg> {
     #[inline]
     fn stat_flags(&self) -> u8 {
         self.stat_flags
+    }
+
+    #[inline]
+    fn raw_ts_ref(&self) -> Option<u64> {
+        self.field(fields::TS_REF)
+    }
+
+    #[inline]
+    fn raw_ref_date(&self) -> Option<u32> {
+        self.field(fields::REF_DATE)
     }
 }
 

@@ -29,7 +29,7 @@ trivial_copy = []
 zstd = ["dep:zstd"]
 
 [dependencies]
-dbn-macros = { version = "=0.78.0", path = "../dbn-macros" }
+dbn-macros = { version = "=0.79.0", path = "../dbn-macros" }
 
 arrow = { workspace = true, optional = true, features = ["ipc", "ipc_compression"] }
 async-compression = { version = "0.4.54", features = ["tokio", "zstd"], optional = true }
@@ -43,7 +43,7 @@ num_enum = "0.7"
 parquet = { workspace = true, optional = true, features = ["arrow", "zstd"] }
 pyo3 = { workspace = true, features = ["time"], optional = true }
 json-writer = "0.4"
-serde = { workspace = true, features = ["derive"], optional = true }
+serde = { version = "1.0", features = ["derive"], optional = true }
 # extra enum traits for Python
 strum = { version = "0.28", features = ["derive"], optional = true }
 thiserror = "2.0"

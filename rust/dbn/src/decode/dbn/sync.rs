@@ -1419,6 +1419,37 @@ mod tests {
     }
 
     #[test]
+    fn test_v4_stat_rec_reads_upgraded_v3_ts_ref() -> Result<()> {
+        let stat = v3::StatMsg {
+            hd: RecordHeader::new::<v3::StatMsg>(
+                rtype::STATISTICS,
+                1,
+                7,
+                1_697_240_529_000_000_000,
+            ),
+            ts_ref: 1_697_155_200_000_000_000,
+            ..Default::default()
+        };
+        let fsm = DbnFsm::builder()
+            .header::<crate::v4::RecordHeader>()
+            .skip_metadata(true)
+            .input_dbn_version(Some(3))?
+            .build()?;
+        let mut decoder = crate::decode::dbn::v4::RecordDecoder::with_fsm(stat.as_ref(), fsm);
+        let index = crate::layout::LayoutIndex::new(
+            &crate::layout::upgrade_layout(false, None),
+            crate::v4::layouts::default_layout(),
+        )
+        .unwrap();
+        let rec = index.resolve(decoder.decode_ref()?.unwrap())?;
+        let stat = rec.try_get::<crate::v4::StatMsg>()?;
+
+        assert_eq!(stat.raw_ts_ref(), Some(1_697_155_200_000_000_000));
+        assert_eq!(stat.raw_ref_date(), None);
+        Ok(())
+    }
+
+    #[test]
     fn test_v4_symbol_mapping_rec_reads_upgraded_v3_symbols() -> Result<()> {
         let mapping = v3::SymbolMappingMsg {
             hd: RecordHeader::new::<v3::SymbolMappingMsg>(
@@ -2251,10 +2282,10 @@ mod tests {
     fn test_v4_decode_resolved_skips_undeclared_rtype() -> Result<()> {
         use crate::{
             test_utils::{as_ref, trade_v4_with_sale_condition, trades_with_sale_condition},
-            v4::types::Char,
+            v4::types::EnumChar,
         };
 
-        let metadata = trades_with_sale_condition::<Char>();
+        let metadata = trades_with_sale_condition::<EnumChar>();
         let trade = trade_v4_with_sale_condition(&metadata, b"@");
         let mut encoded = Vec::new();
         crate::encode::dbn::v4::Encoder::new(&mut encoded, &metadata)?;
