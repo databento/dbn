@@ -168,10 +168,13 @@ pub enum Venue {
     /// Hong Kong Futures Exchange (Unreleased).
     #[doc(hidden)]
     Xhkf = 74,
+    /// London Stock Exchange (Unreleased).
+    #[doc(hidden)]
+    Xlon = 75,
 }
 
 /// The number of [`Venue`] variants.
-pub const VENUE_COUNT: usize = 74;
+pub const VENUE_COUNT: usize = 75;
 
 impl Venue {
     /// Converts the venue to its `str` representation.
@@ -251,6 +254,7 @@ impl Venue {
             Self::Dbix => "DBIX",
             Self::Xhkg => "XHKG",
             Self::Xhkf => "XHKF",
+            Self::Xlon => "XLON",
         }
     }
 }
@@ -346,6 +350,7 @@ impl std::str::FromStr for Venue {
             "DBIX" => Ok(Self::Dbix),
             "XHKG" => Ok(Self::Xhkg),
             "XHKF" => Ok(Self::Xhkf),
+            "XLON" => Ok(Self::Xlon),
             _ => Err(Error::conversion::<Self>(s)),
         }
     }
@@ -476,10 +481,13 @@ pub enum Dataset {
     /// HKEX Orion Derivatives Market (Unreleased).
     #[doc(hidden)]
     XhkfOmdd = 55,
+    /// LSE Group Ticker Plant (Unreleased).
+    #[doc(hidden)]
+    XlonGtp = 56,
 }
 
 /// The number of [`Dataset`] variants.
-pub const DATASET_COUNT: usize = 55;
+pub const DATASET_COUNT: usize = 56;
 
 impl Dataset {
     /// Converts the dataset to its `str` representation.
@@ -542,6 +550,7 @@ impl Dataset {
             Self::DbixCore => "DBIX.CORE",
             Self::XhkgOmdc => "XHKG.OMDC",
             Self::XhkfOmdd => "XHKF.OMDD",
+            Self::XlonGtp => "XLON.GTP",
         }
     }
 
@@ -717,6 +726,7 @@ impl Dataset {
             ],
             Self::XhkgOmdc => &[Publisher::XhkgOmdcXhkg, Publisher::XhkgOmdcXoff],
             Self::XhkfOmdd => &[Publisher::XhkfOmddXhkf, Publisher::XhkfOmddXoff],
+            Self::XlonGtp => &[Publisher::XlonGtpXlon],
         }
     }
 }
@@ -795,6 +805,7 @@ impl std::str::FromStr for Dataset {
             "DBIX.CORE" => Ok(Self::DbixCore),
             "XHKG.OMDC" => Ok(Self::XhkgOmdc),
             "XHKF.OMDD" => Ok(Self::XhkfOmdd),
+            "XLON.GTP" => Ok(Self::XlonGtp),
             _ => Err(Error::conversion::<Self>(s)),
         }
     }
@@ -1153,10 +1164,13 @@ pub enum Publisher {
     /// HKEX - Hong Kong Futures Exchange - Off-Market Trades (Unreleased).
     #[doc(hidden)]
     XhkfOmddXoff = 157,
+    /// LSE - London Stock Exchange (Unreleased).
+    #[doc(hidden)]
+    XlonGtpXlon = 158,
 }
 
 /// The number of [`Publisher`] variants.
-pub const PUBLISHER_COUNT: usize = 157;
+pub const PUBLISHER_COUNT: usize = 158;
 
 impl Publisher {
     /// Converts the publisher to its `str` representation.
@@ -1319,6 +1333,7 @@ impl Publisher {
             Self::XhkfOmddXhkf => "XHKF.OMDD.XHKF",
             Self::XhkgOmdcXoff => "XHKG.OMDC.XOFF",
             Self::XhkfOmddXoff => "XHKF.OMDD.XOFF",
+            Self::XlonGtpXlon => "XLON.GTP.XLON",
         }
     }
 
@@ -1482,6 +1497,7 @@ impl Publisher {
             Self::XhkfOmddXhkf => Venue::Xhkf,
             Self::XhkgOmdcXoff => Venue::Xoff,
             Self::XhkfOmddXoff => Venue::Xoff,
+            Self::XlonGtpXlon => Venue::Xlon,
         }
     }
 
@@ -1645,6 +1661,7 @@ impl Publisher {
             Self::XhkfOmddXhkf => Dataset::XhkfOmdd,
             Self::XhkgOmdcXoff => Dataset::XhkgOmdc,
             Self::XhkfOmddXoff => Dataset::XhkfOmdd,
+            Self::XlonGtpXlon => Dataset::XlonGtp,
         }
     }
 
@@ -1811,6 +1828,7 @@ impl Publisher {
             (Dataset::XhkfOmdd, Venue::Xhkf) => Ok(Self::XhkfOmddXhkf),
             (Dataset::XhkgOmdc, Venue::Xoff) => Ok(Self::XhkgOmdcXoff),
             (Dataset::XhkfOmdd, Venue::Xoff) => Ok(Self::XhkfOmddXoff),
+            (Dataset::XlonGtp, Venue::Xlon) => Ok(Self::XlonGtpXlon),
             _ => Err(Error::conversion::<Self>(format_args!(
                 "({dataset}, {venue})"
             ))),
@@ -1992,6 +2010,7 @@ impl std::str::FromStr for Publisher {
             "XHKF.OMDD.XHKF" => Ok(Self::XhkfOmddXhkf),
             "XHKG.OMDC.XOFF" => Ok(Self::XhkgOmdcXoff),
             "XHKF.OMDD.XOFF" => Ok(Self::XhkfOmddXoff),
+            "XLON.GTP.XLON" => Ok(Self::XlonGtpXlon),
             _ => Err(Error::conversion::<Self>(s)),
         }
     }
