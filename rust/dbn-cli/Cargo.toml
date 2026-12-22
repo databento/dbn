@@ -16,7 +16,7 @@ name = "dbn"
 path = "src/main.rs"
 
 [dependencies]
-dbn = { path = "../dbn", version = "=0.78.0", features = ["parquet"] }
+dbn = { path = "../dbn", version = "=0.79.0", features = ["parquet"] }
 
 anyhow = "1.0.105"
 clap = { version = "4.6", features = ["derive", "wrap_help"] }

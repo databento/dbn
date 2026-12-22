@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.79.0 - Upcoming
+## 0.79.0 - 2026-12-21
 
 ### Enhancements
 - Added a date field type to DBN version 4 for the number of days since the UNIX
