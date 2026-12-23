@@ -17,10 +17,15 @@ where
     D: DbnMetadata,
 {
     pub fn new(mut decoder: D, schema: Option<Schema>) -> Self {
+        let rtype = schema.map(|schema| match schema {
+            // TBBO records have the MBP-1 rtype before DBN version 4
+            Schema::Tbbo if decoder.metadata().version >= dbn::v4::DBN_VERSION => RType::Tbbo,
+            _ => RType::from(schema),
+        });
         if let Some(schema) = schema {
             decoder.metadata_mut().schema = Some(schema);
         }
-        Self::new_no_metadata(decoder, schema)
+        Self { decoder, rtype }
     }
 }
 
