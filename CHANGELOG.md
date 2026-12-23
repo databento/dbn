@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.80.0 - TBD
+
+### Bug fixes
+- Fixed `--schema tbbo` in the `dbn` CLI filtering out TBBO records when decoding or
+  upgrading to DBN version 4 (credit: @wtn)
+
 ## 0.79.0 - 2026-12-21
 
 ### Enhancements
