@@ -171,10 +171,13 @@ pub enum Venue {
     /// London Stock Exchange (Unreleased).
     #[doc(hidden)]
     Xlon = 75,
+    /// FMX Futures Exchange (Unreleased).
+    #[doc(hidden)]
+    Fmxx = 76,
 }
 
 /// The number of [`Venue`] variants.
-pub const VENUE_COUNT: usize = 75;
+pub const VENUE_COUNT: usize = 76;
 
 impl Venue {
     /// Converts the venue to its `str` representation.
@@ -255,6 +258,7 @@ impl Venue {
             Self::Xhkg => "XHKG",
             Self::Xhkf => "XHKF",
             Self::Xlon => "XLON",
+            Self::Fmxx => "FMXX",
         }
     }
 }
@@ -351,6 +355,7 @@ impl std::str::FromStr for Venue {
             "XHKG" => Ok(Self::Xhkg),
             "XHKF" => Ok(Self::Xhkf),
             "XLON" => Ok(Self::Xlon),
+            "FMXX" => Ok(Self::Fmxx),
             _ => Err(Error::conversion::<Self>(s)),
         }
     }
@@ -484,10 +489,13 @@ pub enum Dataset {
     /// LSE Group Ticker Plant (Unreleased).
     #[doc(hidden)]
     XlonGtp = 56,
+    /// FMX Futures Binary Market Data Protocol (Unreleased).
+    #[doc(hidden)]
+    FmxxBimp = 57,
 }
 
 /// The number of [`Dataset`] variants.
-pub const DATASET_COUNT: usize = 56;
+pub const DATASET_COUNT: usize = 57;
 
 impl Dataset {
     /// Converts the dataset to its `str` representation.
@@ -551,6 +559,7 @@ impl Dataset {
             Self::XhkgOmdc => "XHKG.OMDC",
             Self::XhkfOmdd => "XHKF.OMDD",
             Self::XlonGtp => "XLON.GTP",
+            Self::FmxxBimp => "FMXX.BIMP",
         }
     }
 
@@ -727,6 +736,7 @@ impl Dataset {
             Self::XhkgOmdc => &[Publisher::XhkgOmdcXhkg, Publisher::XhkgOmdcXoff],
             Self::XhkfOmdd => &[Publisher::XhkfOmddXhkf, Publisher::XhkfOmddXoff],
             Self::XlonGtp => &[Publisher::XlonGtpXlon],
+            Self::FmxxBimp => &[Publisher::FmxxBimpFmxx, Publisher::FmxxBimpXoff],
         }
     }
 }
@@ -806,6 +816,7 @@ impl std::str::FromStr for Dataset {
             "XHKG.OMDC" => Ok(Self::XhkgOmdc),
             "XHKF.OMDD" => Ok(Self::XhkfOmdd),
             "XLON.GTP" => Ok(Self::XlonGtp),
+            "FMXX.BIMP" => Ok(Self::FmxxBimp),
             _ => Err(Error::conversion::<Self>(s)),
         }
     }
@@ -1167,10 +1178,16 @@ pub enum Publisher {
     /// LSE - London Stock Exchange (Unreleased).
     #[doc(hidden)]
     XlonGtpXlon = 158,
+    /// FMX Futures Exchange (Unreleased).
+    #[doc(hidden)]
+    FmxxBimpFmxx = 159,
+    /// FMX Futures Exchange - Off-Market Trades (Unreleased).
+    #[doc(hidden)]
+    FmxxBimpXoff = 160,
 }
 
 /// The number of [`Publisher`] variants.
-pub const PUBLISHER_COUNT: usize = 158;
+pub const PUBLISHER_COUNT: usize = 160;
 
 impl Publisher {
     /// Converts the publisher to its `str` representation.
@@ -1334,6 +1351,8 @@ impl Publisher {
             Self::XhkgOmdcXoff => "XHKG.OMDC.XOFF",
             Self::XhkfOmddXoff => "XHKF.OMDD.XOFF",
             Self::XlonGtpXlon => "XLON.GTP.XLON",
+            Self::FmxxBimpFmxx => "FMXX.BIMP.FMXX",
+            Self::FmxxBimpXoff => "FMXX.BIMP.XOFF",
         }
     }
 
@@ -1498,6 +1517,8 @@ impl Publisher {
             Self::XhkgOmdcXoff => Venue::Xoff,
             Self::XhkfOmddXoff => Venue::Xoff,
             Self::XlonGtpXlon => Venue::Xlon,
+            Self::FmxxBimpFmxx => Venue::Fmxx,
+            Self::FmxxBimpXoff => Venue::Xoff,
         }
     }
 
@@ -1662,6 +1683,8 @@ impl Publisher {
             Self::XhkgOmdcXoff => Dataset::XhkgOmdc,
             Self::XhkfOmddXoff => Dataset::XhkfOmdd,
             Self::XlonGtpXlon => Dataset::XlonGtp,
+            Self::FmxxBimpFmxx => Dataset::FmxxBimp,
+            Self::FmxxBimpXoff => Dataset::FmxxBimp,
         }
     }
 
@@ -1829,6 +1852,8 @@ impl Publisher {
             (Dataset::XhkgOmdc, Venue::Xoff) => Ok(Self::XhkgOmdcXoff),
             (Dataset::XhkfOmdd, Venue::Xoff) => Ok(Self::XhkfOmddXoff),
             (Dataset::XlonGtp, Venue::Xlon) => Ok(Self::XlonGtpXlon),
+            (Dataset::FmxxBimp, Venue::Fmxx) => Ok(Self::FmxxBimpFmxx),
+            (Dataset::FmxxBimp, Venue::Xoff) => Ok(Self::FmxxBimpXoff),
             _ => Err(Error::conversion::<Self>(format_args!(
                 "({dataset}, {venue})"
             ))),
@@ -2011,6 +2036,8 @@ impl std::str::FromStr for Publisher {
             "XHKG.OMDC.XOFF" => Ok(Self::XhkgOmdcXoff),
             "XHKF.OMDD.XOFF" => Ok(Self::XhkfOmddXoff),
             "XLON.GTP.XLON" => Ok(Self::XlonGtpXlon),
+            "FMXX.BIMP.FMXX" => Ok(Self::FmxxBimpFmxx),
+            "FMXX.BIMP.XOFF" => Ok(Self::FmxxBimpXoff),
             _ => Err(Error::conversion::<Self>(s)),
         }
     }
