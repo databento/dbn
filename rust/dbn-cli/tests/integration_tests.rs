@@ -1570,6 +1570,133 @@ fn upgrade_fragment_to_v4() {
     assert!(v4_output.contains("\"raw_symbol\":\"GEM3 P9812\""));
 }
 
+#[test]
+fn tbbo_schema_filter_on_v3() {
+    let input = format!("{TEST_DATA_PATH}/test_data.tbbo.v3.dbn.zst");
+    let output = stdout_of([input.as_str(), "--json", "--schema", "tbbo"]);
+    assert_eq!(output.lines().count(), 2);
+    assert_eq!(output, stdout_of([input.as_str(), "--json"]));
+}
+
+#[rstest]
+#[case::v3_upgraded("v3", &["--upgrade", "4"])]
+#[case::v4("v4", &[])]
+fn v4_schema_filter_separates_mbp_1_and_tbbo(
+    #[case] version: &str,
+    #[case] extra_args: &[&str],
+    #[values("--csv", "--json")] output_flag: &str,
+) {
+    let mbp_1 = format!("{TEST_DATA_PATH}/test_data.mbp-1.{version}.dbn.zst");
+    let tbbo = format!("{TEST_DATA_PATH}/test_data.tbbo.{version}.dbn.zst");
+    let args = [&[output_flag], extra_args].concat();
+    for (schema, input) in [("mbp-1", &mbp_1), ("tbbo", &tbbo)] {
+        let expected = stdout_of([input.as_str()].into_iter().chain(args.iter().copied()));
+        assert!(!expected.is_empty());
+        assert_eq!(
+            stdout_of(
+                [mbp_1.as_str(), &tbbo, "--schema", schema]
+                    .into_iter()
+                    .chain(args.iter().copied())
+            ),
+            expected
+        );
+    }
+}
+
+#[rstest]
+fn tbbo_schema_filter_on_mixed_schema_file_upgraded_to_v4(output_dir: TempDir) {
+    let mixed = format!("{}/mixed.v3.dbn", output_dir.path().to_str().unwrap());
+    cmd()
+        .args([
+            &format!("{TEST_DATA_PATH}/test_data.mbp-1.v3.dbn.zst"),
+            &format!("{TEST_DATA_PATH}/test_data.tbbo.v3.dbn.zst"),
+            "--dbn",
+            "--output",
+            &mixed,
+        ])
+        .assert()
+        .success();
+    let args = [mixed.as_str(), "--json", "--upgrade", "4", "--schema"];
+    // Without a schema in the metadata, TBBO records keep the MBP-1 rtype
+    assert!(stdout_of(args.into_iter().chain(["tbbo"])).is_empty());
+    assert_eq!(
+        stdout_of(args.into_iter().chain(["mbp-1"])).lines().count(),
+        4
+    );
+}
+
+#[rstest]
+fn tbbo_schema_filter_on_fragment_upgraded_to_v4(output_dir: TempDir) {
+    let dir = output_dir.path().to_str().unwrap();
+    let fragment = format!("{dir}/tbbo.dbn.frag");
+    let output = format!("{dir}/tbbo.v4.dbn");
+    cmd()
+        .args([
+            &format!("{TEST_DATA_PATH}/test_data.tbbo.v3.dbn.zst"),
+            "--fragment",
+            "--output",
+            &fragment,
+        ])
+        .assert()
+        .success();
+    let args = [
+        fragment.as_str(),
+        "--input-fragment",
+        "--json",
+        "--upgrade",
+        "4",
+    ];
+    let unfiltered = stdout_of(args);
+    assert_eq!(unfiltered.lines().count(), 2);
+    assert_eq!(
+        stdout_of(args.into_iter().chain(["--schema", "tbbo"])),
+        unfiltered
+    );
+    cmd()
+        .args([
+            &fragment,
+            "--input-fragment",
+            "--upgrade",
+            "4",
+            "--schema",
+            "tbbo",
+            "--output",
+            &output,
+        ])
+        .assert()
+        .success();
+    assert!(stdout_of([output.as_str(), "--json", "--metadata"]).contains(r#""schema":"mbp-1""#));
+    assert_eq!(
+        stdout_of([output.as_str(), "--json", "--schema", "mbp-1"]),
+        unfiltered
+    );
+}
+
+#[rstest]
+fn upgraded_fragment_limit_and_schema_filter_update_metadata(output_dir: TempDir) {
+    let output_path = format!("{}/a.dbn", output_dir.path().to_str().unwrap());
+    cmd()
+        .args([
+            &format!("{TEST_DATA_PATH}/test_data.definition.v3.dbn.frag"),
+            "--input-fragment",
+            "--upgrade",
+            "4",
+            "--limit",
+            "1",
+            "--schema",
+            "definition",
+            "--output",
+            &output_path,
+        ])
+        .assert()
+        .success();
+    cmd()
+        .args([&output_path, "--json", "--metadata"])
+        .assert()
+        .success()
+        .stdout(contains(r#""limit":"1""#).and(contains(r#""schema":"definition""#)));
+}
+
 #[rstest]
 #[case::bare_upgrade(&["--json", "--upgrade"], "a value is required")]
 #[case::downgrade(&["--json", "--upgrade", "3"], "Can't downgrade DBN version 4")]
