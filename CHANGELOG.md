@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Enhancements
+- Added `--pretty-px` and `--pretty-ts` flags to `dbn` CLI to convert prices and
+  timestamps separately and without indenting JSON
+
 ## 0.79.0 - 2026-12-21
 
 ### Enhancements

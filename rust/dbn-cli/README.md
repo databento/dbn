@@ -103,6 +103,14 @@ or explicitly
 dbn ohlcv-1d.dbn --json --zstd -o ohlcv-1d.json.zst
 ```
 
+### Readable prices and timestamps
+Pass `--pretty`/`-p` to write prices as decimals and timestamps as ISO 8601, with JSON objects
+indented. To convert only one of them, or to keep each JSON object on one line, use
+`--pretty-px` and `--pretty-ts`.
+```sh
+dbn ohlcv-1d.dbn.zst --csv --pretty-ts
+```
+
 ### Writing Parquet and Arrow
 `dbn` can write Apache Parquet and Apache Arrow IPC (Feather v2) files.
 Pass `--parquet`/`-P` or `--arrow`/`-A`, or use an output path ending in `.parquet`, `.arrow`,
@@ -111,7 +119,7 @@ or `.feather`.
 dbn ohlcv-1d.dbn.zst -o ohlcv-1d.parquet
 ```
 With these formats, `--zstd` compresses the data inside the file instead of the whole file,
-and `--pretty` writes prices as floating-point columns.
+and `--pretty` or `--pretty-px` writes prices as floating-point columns.
 Timestamps always use the native Arrow timestamp type.
 
 Each file holds records of a single schema, so pass `--schema` or `--split-by schema` when the

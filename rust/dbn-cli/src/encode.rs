@@ -45,7 +45,9 @@ where
         let mut encoder = DynEncoder::builder(writer, encoding, compression, decoder.metadata())
             .delimiter(delimiter)
             .write_header(args.write_header)
-            .all_pretty(args.should_pretty_print)
+            .should_pretty_print(args.should_pretty_print)
+            .use_pretty_px(args.pretty_px())
+            .use_pretty_ts(args.pretty_ts())
             .with_symbol(args.map_symbols)
             .build()?;
         if args.map_symbols {
@@ -80,8 +82,8 @@ fn encode_metadata(
     json::Encoder::new(
         writer,
         args.should_pretty_print,
-        args.should_pretty_print,
-        args.should_pretty_print,
+        args.pretty_px(),
+        args.pretty_ts(),
     )
     .encode_metadata(metadata)?;
     Ok(())
@@ -126,7 +128,9 @@ where
             )
             .delimiter(delimiter)
             .write_header(args.write_header)
-            .all_pretty(args.should_pretty_print)
+            .should_pretty_print(args.should_pretty_print)
+            .use_pretty_px(args.pretty_px())
+            .use_pretty_ts(args.pretty_ts())
             .with_symbol(args.map_symbols)
             .build()
         };
@@ -315,7 +319,9 @@ where
     .delimiter(delimiter)
     // Can't write header until we know the record type
     .write_header(false)
-    .all_pretty(args.should_pretty_print)
+    .should_pretty_print(args.should_pretty_print)
+    .use_pretty_px(args.pretty_px())
+    .use_pretty_ts(args.pretty_ts())
     .build()?;
     let mut has_written_header = (encoding != OutputEncoding::Csv) || !args.write_header;
     fn write_header<T: DbnEncodable>(
@@ -433,7 +439,9 @@ where
             DynEncoder::builder(open_output(path)?, encoding, compression, &metadata)
                 .delimiter(delimiter)
                 .write_header(args.write_header)
-                .all_pretty(args.should_pretty_print)
+                .should_pretty_print(args.should_pretty_print)
+                .use_pretty_px(args.pretty_px())
+                .use_pretty_ts(args.pretty_ts())
                 .build()
         };
         match split_by {
