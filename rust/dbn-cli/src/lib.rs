@@ -190,6 +190,22 @@ pub struct Args {
     )]
     pub should_pretty_print: bool,
     #[clap(
+         long = "pretty-px",
+         action = ArgAction::SetTrue,
+         default_value = "false",
+         conflicts_with_all = ["dbn", "fragment"],
+         help = "Convert prices to decimals, leaving timestamps and JSON layout as they are. Implied by --pretty"
+    )]
+    pub use_pretty_px: bool,
+    #[clap(
+         long = "pretty-ts",
+         action = ArgAction::SetTrue,
+         default_value = "false",
+         conflicts_with_all = ["dbn", "fragment"],
+         help = "Convert timestamps to ISO 8601 in CSV and JSON output, leaving prices and JSON layout as they are. Implied by --pretty"
+    )]
+    pub use_pretty_ts: bool,
+    #[clap(
          short = 's',
          long = "map-symbols",
          action = ArgAction::SetTrue,
@@ -270,6 +286,16 @@ impl Args {
             Some(3) => Ok(VersionUpgradePolicy::UpgradeToV3),
             Some(_) => Ok(VersionUpgradePolicy::UpgradeToV4),
         }
+    }
+
+    /// Whether prices are written as decimals.
+    pub fn pretty_px(&self) -> bool {
+        self.should_pretty_print || self.use_pretty_px
+    }
+
+    /// Whether timestamps are written as ISO 8601.
+    pub fn pretty_ts(&self) -> bool {
+        self.should_pretty_print || self.use_pretty_ts
     }
 
     pub fn input_fragment_compression(&self) -> Option<Compression> {

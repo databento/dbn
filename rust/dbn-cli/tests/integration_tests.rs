@@ -308,6 +308,40 @@ fn pretty_print_csv_data() {
 const PRETTY_TS_REGEX: &str = r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}.\d{9}Z";
 const PRETTY_PX_REGEX: &str = r"\d+\.\d{9}";
 
+#[rstest]
+fn pretty_px_and_ts_are_independent(
+    #[values("--csv", "--json")] output_flag: &str,
+    #[values(false, true)] pretty_px: bool,
+    #[values(false, true)] pretty_ts: bool,
+    #[values(None, Some("4"))] upgrade: Option<&str>,
+) {
+    let input = format!("{TEST_DATA_PATH}/test_data.mbo.v3.dbn.zst");
+    let mut args = vec![input.as_str(), output_flag];
+    args.extend(pretty_px.then_some("--pretty-px"));
+    args.extend(pretty_ts.then_some("--pretty-ts"));
+    args.extend(
+        upgrade
+            .into_iter()
+            .flat_map(|version| ["--upgrade", version]),
+    );
+    let output = stdout_of(args);
+    let is_found = |regex: &str| predicates::Predicate::eval(&is_match(regex).unwrap(), &output);
+    assert_eq!(is_found(PRETTY_TS_REGEX), pretty_ts);
+    // The preceding delimiter excludes the seconds of a timestamp
+    assert_eq!(is_found(&format!("[,\"]{PRETTY_PX_REGEX}")), pretty_px);
+    // Only `--pretty` spreads JSON objects over several lines
+    assert!(!output.contains("    "));
+}
+
+#[test]
+fn pretty_implies_pretty_px_and_ts() {
+    let input = format!("{TEST_DATA_PATH}/test_data.mbo.v3.dbn.zst");
+    assert_eq!(
+        stdout_of([input.as_str(), "--csv", "--pretty"]),
+        stdout_of([input.as_str(), "--csv", "--pretty-px", "--pretty-ts"])
+    );
+}
+
 #[test]
 fn pretty_print_data_metadata() {
     cmd()

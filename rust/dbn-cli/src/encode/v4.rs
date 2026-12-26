@@ -161,7 +161,6 @@ impl Encoder {
             ));
         }
         let compression = inferred.compression;
-        let pretty = args.should_pretty_print;
         match inferred.encoding {
             OutputEncoding::Dbn => Ok(Self::Dbn {
                 encoder: dbn_encode::v4::Encoder::new(
@@ -174,8 +173,8 @@ impl Encoder {
                 csv::v4::Encoder::builder(DynWriter::new(writer, compression)?, metadata)
                     .delimiter(inferred.delimiter)
                     .write_header(args.write_header)
-                    .use_pretty_px(pretty)
-                    .use_pretty_ts(pretty)
+                    .use_pretty_px(args.pretty_px())
+                    .use_pretty_ts(args.pretty_ts())
                     .with_symbol(args.map_symbols)
                     .build()
                     .map(Self::Csv)
@@ -183,19 +182,19 @@ impl Encoder {
             OutputEncoding::Json => json::v4::Encoder::new(
                 DynWriter::new(writer, compression)?,
                 metadata,
-                pretty,
-                pretty,
-                pretty,
+                args.should_pretty_print,
+                args.pretty_px(),
+                args.pretty_ts(),
             )
             .map(Self::Json),
             OutputEncoding::Parquet => parquet::v4::Encoder::builder(writer, metadata)
-                .pretty_px(pretty)
+                .pretty_px(args.pretty_px())
                 .with_symbol(args.map_symbols)
                 .compression(compression)
                 .build()
                 .map(Self::Parquet),
             OutputEncoding::Arrow => arrow::v4::Encoder::builder(writer, metadata)
-                .pretty_px(pretty)
+                .pretty_px(args.pretty_px())
                 .with_symbol(args.map_symbols)
                 .compression(compression)
                 .build()
