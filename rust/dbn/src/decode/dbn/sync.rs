@@ -139,7 +139,9 @@ where
         upgrade_policy: VersionUpgradePolicy,
     ) -> crate::Result<()> {
         self.decoder.set_upgrade_policy(upgrade_policy)?;
-        self.metadata.upgrade(upgrade_policy);
+        let input_version = self.decoder.fsm.input_dbn_version().unwrap();
+        self.metadata
+            .set_upgrade_policy(input_version, upgrade_policy);
         Ok(())
     }
 
@@ -1184,6 +1186,41 @@ mod tests {
         Ok(())
     }
 
+    #[test]
+    fn test_v4_decoder_refuses_as_is_on_v3_input() -> Result<()> {
+        let encoded = trades_v3()?;
+        let mut record_decoder =
+            crate::decode::dbn::v4::RecordDecoder::with_fsm([].as_slice(), fsm_v4()?);
+        record_decoder.set_version(3)?;
+        let err = record_decoder
+            .set_upgrade_policy(VersionUpgradePolicy::AsIs)
+            .unwrap_err();
+        assert!(
+            err.to_string()
+                .contains("can't decode DBN version 3 with a decoder for DBN version 4"),
+            "{err}"
+        );
+
+        let mut decoder = crate::decode::dbn::v4::Decoder::with_fsm(encoded.as_slice(), fsm_v4()?)?;
+        let err = decoder
+            .set_upgrade_policy(VersionUpgradePolicy::AsIs)
+            .unwrap_err();
+        assert!(
+            err.to_string()
+                .contains("can't decode DBN version 3 with a decoder for DBN version 4"),
+            "{err}"
+        );
+        assert_eq!(decoder.metadata().version, crate::v4::DBN_VERSION);
+        assert_eq!(
+            decoder
+                .decode_ref()?
+                .unwrap()
+                .try_get::<crate::v4::TradeMsg>()?,
+            &trade_v3_upgraded()
+        );
+        Ok(())
+    }
+
     fn es_call_v3() -> v3::InstrumentDefMsg {
         v3::InstrumentDefMsg {
             hd: RecordHeader::new::<v3::InstrumentDefMsg>(
@@ -2170,6 +2207,27 @@ mod tests {
         assert_eq!(decoder.metadata().version, crate::DBN_VERSION);
         assert_eq!(decoder.metadata().symbol_cstr_len, crate::SYMBOL_CSTR_LEN);
         decoder.decode_records::<v3::InstrumentDefMsg>()?;
+        Ok(())
+    }
+
+    #[test]
+    #[cfg(feature = "zstd")]
+    fn test_set_upgrade_policy_as_is_restores_input_metadata() -> crate::Result<()> {
+        let mut decoder =
+            Decoder::from_zstd_file(format!("{TEST_DATA_PATH}/test_data.definition.v1.dbn.zst"))?;
+        assert_eq!(decoder.metadata().version, crate::DBN_VERSION);
+        decoder.set_upgrade_policy(VersionUpgradePolicy::AsIs)?;
+        assert_eq!(decoder.metadata().version, 1);
+        assert_eq!(
+            decoder.metadata().symbol_cstr_len,
+            crate::compat::SYMBOL_CSTR_LEN_V1
+        );
+        decoder.set_upgrade_policy(VersionUpgradePolicy::UpgradeToV2)?;
+        assert_eq!(decoder.metadata().version, 2);
+        assert_eq!(decoder.metadata().symbol_cstr_len, crate::SYMBOL_CSTR_LEN);
+        decoder.set_upgrade_policy(VersionUpgradePolicy::AsIs)?;
+        assert_eq!(decoder.metadata().version, 1);
+        decoder.decode_records::<v1::InstrumentDefMsg>()?;
         Ok(())
     }
 

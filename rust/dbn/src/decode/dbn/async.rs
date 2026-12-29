@@ -232,7 +232,9 @@ where
     /// incompatible.
     pub fn set_upgrade_policy(&mut self, upgrade_policy: VersionUpgradePolicy) -> Result<()> {
         self.decoder.set_upgrade_policy(upgrade_policy)?;
-        self.metadata.upgrade(upgrade_policy);
+        let input_version = self.decoder.fsm.input_dbn_version().unwrap();
+        self.metadata
+            .set_upgrade_policy(input_version, upgrade_policy);
         Ok(())
     }
 

@@ -6,6 +6,7 @@
 
 use std::{
     collections::{HashMap, HashSet},
+    iter,
     marker::PhantomData,
     mem,
     num::NonZeroU64,
@@ -15,7 +16,8 @@ use time::{Time, Weekday};
 
 use crate::{
     encode::{DbnEncodable, EncodeDbn, EncodeRecord, EncodeRecordRef, EncodeRecordTextExt},
-    Metadata, RType, Record, RecordRef, Schema, SymbolIndex, SymbolInterval, SymbolMapping,
+    MappingInterval, Metadata, RType, Record, RecordRef, Schema, SymbolIndex, SymbolInterval,
+    SymbolMapping,
 };
 
 /// A strategy for routing records to different sub-encoders.
@@ -601,15 +603,22 @@ where
     }
 }
 
-/// Metadata grouped by raw symbol so each symbol's split copies only its own
-/// mappings.
 #[derive(Debug)]
 struct SymbolMetadata {
     base: Metadata,
     symbol_counts: HashMap<String, usize>,
     partial_counts: HashMap<String, usize>,
+    split_key: SplitKey,
     mappings: HashMap<String, Vec<SymbolMapping>>,
     intervals: HashMap<String, Vec<SymbolInterval>>,
+}
+
+#[derive(Debug)]
+enum SplitKey {
+    InputSymbol,
+    OutputSymbol {
+        inputs_by_output: HashMap<String, Vec<String>>,
+    },
 }
 
 impl SymbolMetadata {
@@ -621,36 +630,92 @@ impl SymbolMetadata {
             }
             counts
         }
+        fn add_input(inputs: &mut HashMap<String, Vec<String>>, output: &str, input: &str) {
+            let inputs = inputs.entry(output.to_owned()).or_default();
+            if !inputs.iter().any(|s| s == input) {
+                inputs.push(input.to_owned());
+            }
+        }
 
         let mut base = metadata.clone();
         let symbol_counts = count(mem::take(&mut base.symbols));
         let partial_counts = count(mem::take(&mut base.partial));
+        let mut split_key = if metadata.is_inverse().unwrap_or(false) {
+            SplitKey::OutputSymbol {
+                inputs_by_output: HashMap::new(),
+            }
+        } else {
+            SplitKey::InputSymbol
+        };
         let mut mappings: HashMap<String, Vec<SymbolMapping>> = HashMap::new();
         for mapping in mem::take(&mut base.mappings) {
-            mappings
-                .entry(mapping.raw_symbol.clone())
-                .or_default()
-                .push(mapping);
+            let SplitKey::OutputSymbol { inputs_by_output } = &mut split_key else {
+                mappings
+                    .entry(mapping.raw_symbol.clone())
+                    .or_default()
+                    .push(mapping);
+                continue;
+            };
+            let mut intervals_by_output: HashMap<String, Vec<MappingInterval>> = HashMap::new();
+            for interval in mapping.intervals {
+                intervals_by_output
+                    .entry(interval.symbol.clone())
+                    .or_default()
+                    .push(interval);
+            }
+            for (output, intervals) in intervals_by_output {
+                add_input(inputs_by_output, &output, &mapping.raw_symbol);
+                mappings.entry(output).or_default().push(SymbolMapping {
+                    raw_symbol: mapping.raw_symbol.clone(),
+                    intervals,
+                });
+            }
         }
         let mut intervals: HashMap<String, Vec<SymbolInterval>> = HashMap::new();
         for interval in mem::take(&mut base.intervals) {
-            intervals
-                .entry(interval.stype_in_symbol.clone())
-                .or_default()
-                .push(interval);
+            let key = match &mut split_key {
+                SplitKey::InputSymbol => &interval.stype_in_symbol,
+                SplitKey::OutputSymbol { inputs_by_output } => {
+                    add_input(
+                        inputs_by_output,
+                        &interval.stype_out_symbol,
+                        &interval.stype_in_symbol,
+                    );
+                    &interval.stype_out_symbol
+                }
+            };
+            intervals.entry(key.clone()).or_default().push(interval);
         }
         Self {
             base,
             symbol_counts,
             partial_counts,
+            split_key,
             mappings,
             intervals,
         }
     }
 
     fn for_symbol(&self, symbol: &str) -> Metadata {
+        let inputs: Vec<&str> = match &self.split_key {
+            SplitKey::InputSymbol => vec![symbol],
+            SplitKey::OutputSymbol { inputs_by_output } => inputs_by_output
+                .get(symbol)
+                .into_iter()
+                .flatten()
+                .map(String::as_str)
+                .collect(),
+        };
         let repeat = |counts: &HashMap<String, usize>| {
-            vec![symbol.to_owned(); counts.get(symbol).copied().unwrap_or_default()]
+            inputs
+                .iter()
+                .flat_map(|&input| {
+                    iter::repeat_n(
+                        input.to_owned(),
+                        counts.get(input).copied().unwrap_or_default(),
+                    )
+                })
+                .collect()
         };
         Metadata {
             symbols: repeat(&self.symbol_counts),
@@ -1089,6 +1154,97 @@ mod tests {
                 symbols: vec!["TSLA".to_owned()],
                 partial: vec!["TSLA".to_owned()],
                 mappings: vec![metadata.mappings[1].clone()],
+                ..metadata.clone()
+            })
+        );
+    }
+
+    #[rstest]
+    fn test_symbol_splitter_inverse_metadata(#[values(false, true)] is_v4: bool) {
+        use crate::{MetadataBuilder, SType};
+
+        let interval = |start_date, end_date, symbol: &str| MappingInterval {
+            start_date,
+            end_date,
+            symbol: symbol.to_owned(),
+        };
+        let mapping = |raw_symbol: &str, intervals| SymbolMapping {
+            raw_symbol: raw_symbol.to_owned(),
+            intervals,
+        };
+        let aapl = interval(date!(2023 - 07 - 01), date!(2023 - 07 - 15), "AAPL");
+        let msft = interval(date!(2023 - 07 - 15), date!(2023 - 08 - 01), "MSFT");
+        let tsla = mapping(
+            "101",
+            vec![interval(
+                date!(2023 - 07 - 01),
+                date!(2023 - 08 - 01),
+                "TSLA",
+            )],
+        );
+        let metadata = MetadataBuilder::new()
+            .dataset("TEST".to_owned())
+            .schema(Some(Schema::Mbo))
+            .stype_in(Some(SType::InstrumentId))
+            .stype_out(SType::RawSymbol)
+            .start(datetime!(2023-07-01 00:00 UTC).unix_timestamp_nanos() as u64)
+            .symbols(vec!["100".to_owned(), "101".to_owned()])
+            .partial(vec!["101".to_owned()])
+            .mappings(vec![
+                mapping("100", vec![aapl.clone(), msft.clone()]),
+                tsla.clone(),
+            ])
+            .build();
+        let upgrade = |mut metadata: Metadata| {
+            if is_v4 {
+                metadata.upgrade(VersionUpgradePolicy::UpgradeToV4);
+            }
+            metadata
+        };
+        let built = RefCell::new(HashMap::new());
+        let splitter = SymbolSplitter::new(
+            |symbol: &str, metadata: Option<Metadata>| {
+                built
+                    .borrow_mut()
+                    .insert(symbol.to_owned(), metadata.unwrap());
+                Ok(TestEncoder::default())
+            },
+            TsSymbolMap::from_metadata(&metadata).unwrap(),
+        );
+        let mut encoder = SplitEncoder::with_metadata(splitter, upgrade(metadata.clone()));
+
+        for (ts, instrument_id) in [
+            (datetime!(2023-07-10 10:00 UTC), 100),
+            (datetime!(2023-07-20 10:00 UTC), 100),
+            (datetime!(2023-07-20 10:00 UTC), 101),
+        ] {
+            let ts = ts.unix_timestamp_nanos() as u64;
+            encoder.encode_record(&mbo_msg(ts, instrument_id)).unwrap();
+        }
+
+        let built = built.into_inner();
+        assert_eq!(built.len(), 3);
+        for (symbol, mappings) in [
+            ("AAPL", vec![mapping("100", vec![aapl])]),
+            ("MSFT", vec![mapping("100", vec![msft])]),
+        ] {
+            assert_eq!(
+                built[symbol],
+                upgrade(Metadata {
+                    symbols: vec!["100".to_owned()],
+                    partial: vec![],
+                    mappings,
+                    ..metadata.clone()
+                }),
+                "{symbol}"
+            );
+        }
+        assert_eq!(
+            built["TSLA"],
+            upgrade(Metadata {
+                symbols: vec!["101".to_owned()],
+                partial: vec!["101".to_owned()],
+                mappings: vec![tsla],
                 ..metadata.clone()
             })
         );

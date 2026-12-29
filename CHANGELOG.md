@@ -9,6 +9,14 @@
 - Fixed `DbnFsm::space()` returning an empty slice when the buffer was full and the
   caller had taken only part of the last batch from `process_batch()`, or none of the
   buffered records
+- Removed the `AsRef<[u8]>` implementation for `Metadata`, which exposed pointers and
+  uninitialized memory instead of valid DBN. Use `DbnMetadataEncoder` to serialize
+  metadata
+- Fixed `DbnDecoder::set_upgrade_policy` and `AsyncDbnDecoder::set_upgrade_policy`
+  leaving the metadata at the version of the previous policy when the new policy
+  upgrades less, such as `AsIs` after `new()`
+- Fixed `SymbolSplitter` dropping the symbols and mappings from each split's metadata
+  when `stype_in` is `instrument_id`
 
 ## 0.79.0 - 2026-12-21
 

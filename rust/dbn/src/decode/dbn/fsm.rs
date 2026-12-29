@@ -277,9 +277,10 @@ impl<H: DecodeHeader> DbnFsm<H> {
     /// This function will return an error if the `version` and `upgrade_policy` are
     /// incompatible.
     pub fn set_upgrade_policy(&mut self, upgrade_policy: VersionUpgradePolicy) -> Result<()> {
-        DbnVersion::validate_policy::<H>(upgrade_policy)?;
         if let Some(DbnVersion(version)) = self.input_dbn_version {
-            upgrade_policy.validate_compatibility(version)?;
+            DbnVersion::for_header::<H>(version, upgrade_policy)?;
+        } else {
+            DbnVersion::validate_policy::<H>(upgrade_policy)?;
         }
         self.upgrade_policy = upgrade_policy;
         self.needs_upgrade = H::needs_upgrade(upgrade_policy, self.input_dbn_version);

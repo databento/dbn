@@ -20,7 +20,6 @@ use serde::Deserialize;
 use crate::{
     compat::version_symbol_cstr_len,
     layout::{LayoutIndex, StreamLayout},
-    record::as_u8_slice,
     symbol_map::date_to_ts,
     PitSymbolMap, SType, Schema, TsSymbolMap, VersionUpgradePolicy,
 };
@@ -176,6 +175,24 @@ impl Metadata {
         self.version = target;
     }
 
+    pub(crate) fn set_upgrade_policy(
+        &mut self,
+        input_version: u8,
+        upgrade_policy: VersionUpgradePolicy,
+    ) {
+        let target = if upgrade_policy.is_upgrade_situation(input_version) {
+            upgrade_policy.output_version(input_version)
+        } else {
+            input_version
+        };
+        // A v4 decoder only accepts policies that output v4, so `target` is never below v4 metadata
+        if target < self.version {
+            self.version = input_version;
+            self.symbol_cstr_len = version_symbol_cstr_len(input_version);
+        }
+        self.upgrade(upgrade_policy);
+    }
+
     /// Converts version 1-3 `mappings` into version 4 `intervals`. Where neither `stype_in`
     /// nor `stype_out` is [`SType::InstrumentId`], `instrument_id` is `u64::MAX`.
     fn upgrade_mappings(&mut self) {
@@ -285,12 +302,6 @@ impl MetadataBuilder<Unset, Unset, Unset, Unset, Unset> {
     /// Creates a new instance of the builder.
     pub fn new() -> Self {
         Self::default()
-    }
-}
-
-impl AsRef<[u8]> for Metadata {
-    fn as_ref(&self) -> &[u8] {
-        unsafe { as_u8_slice(self) }
     }
 }
 
