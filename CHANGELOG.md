@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.80.0 - Upcoming
+
+### Enhancements
+- Added `TradingEvent` variant `ReferencePriceFixing`
+
 ## 0.79.0 - 2026-12-21
 
 ### Enhancements

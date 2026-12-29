@@ -1167,6 +1167,8 @@ class TradingEvent(Enum):
         Implied matching is available.
     IMPLIED_MATCHING_OFF
         Implied matching is not available.
+    REFERENCE_PRICE_FIXING
+        The venue is determining the reference price for an auction.
 
     """
 
@@ -1175,6 +1177,7 @@ class TradingEvent(Enum):
     CHANGE_TRADING_SESSION: int
     IMPLIED_MATCHING_ON: int
     IMPLIED_MATCHING_OFF: int
+    REFERENCE_PRICE_FIXING: int
 
     def __init__(self, value: int) -> None: ...
     def __index__(self) -> int: ...

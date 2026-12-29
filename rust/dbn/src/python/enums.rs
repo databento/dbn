@@ -1288,6 +1288,7 @@ impl TradingEvent {
             Self::ChangeTradingSession => "CHANGE_TRADING_SESSION",
             Self::ImpliedMatchingOn => "IMPLIED_MATCHING_ON",
             Self::ImpliedMatchingOff => "IMPLIED_MATCHING_OFF",
+            Self::ReferencePriceFixing => "REFERENCE_PRICE_FIXING",
         }
     }
 

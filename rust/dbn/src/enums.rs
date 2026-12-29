@@ -1375,6 +1375,9 @@ pub enum TradingEvent {
     /// Implied matching is not available.
     #[pyo3(name = "IMPLIED_MATCHING_OFF")]
     ImpliedMatchingOff = 4,
+    /// The venue is determining the reference price for an auction.
+    #[pyo3(name = "REFERENCE_PRICE_FIXING")]
+    ReferencePriceFixing = 5,
 }
 
 /// An enum for representing unknown, true, or false values. Equivalent to

@@ -373,6 +373,7 @@ impl EnumField for crate::enums::TradingEvent {
         (Self::ChangeTradingSession as u16, "CHANGE_TRADING_SESSION"),
         (Self::ImpliedMatchingOn as u16, "IMPLIED_MATCHING_ON"),
         (Self::ImpliedMatchingOff as u16, "IMPLIED_MATCHING_OFF"),
+        (Self::ReferencePriceFixing as u16, "REFERENCE_PRICE_FIXING"),
     ];
 }
 
