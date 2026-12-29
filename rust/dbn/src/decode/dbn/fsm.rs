@@ -382,19 +382,26 @@ impl<H: DecodeHeader> DbnFsm<H> {
 
     /// Returns the mutable slice to all writable space in the buffer.
     ///
+    /// Ends access to the most recently decoded record or batch:
+    /// [`last_record()`](Self::last_record) and
+    /// [`next_buffered_record()`](Self::next_buffered_record) return `None` until the
+    /// next process call. Records the caller hasn't taken from a batch stay buffered.
+    ///
     /// May move the unconsumed tail to offset 0 to guarantee that the
     /// returned slice is at least [`MAX_RECORD_LEN`] bytes long (when the
-    /// buffer is that large). Grows the buffer when the pending record doesn't fit.
+    /// buffer is that large). Grows the buffer when the pending record doesn't fit
+    /// or the buffer is full of undecoded records. The returned slice is never empty.
     #[inline]
     pub fn space(&mut self) -> &mut [u8] {
-        self.drop_batch();
-        if matches!(self.state, State::Record) {
-            // A framing record's trailer can exceed the buffer's capacity
-            let pending_len = self.buffer.available_data()
-                + Self::record_shortfall(&self.buffer, self.input_dbn_version);
-            self.buffer.grow(pending_len);
-        }
+        self.consume();
+        // A framing record's trailer can exceed the buffer's capacity
+        let shortfall = if matches!(self.state, State::Record) {
+            Self::record_shortfall(&self.buffer, self.input_dbn_version)
+        } else {
+            0
+        };
         self.buffer.shift_for_space(MAX_RECORD_LEN);
+        self.reserve(shortfall.max(1));
         self.buffer.space()
     }
 
@@ -405,21 +412,22 @@ impl<H: DecodeHeader> DbnFsm<H> {
     }
 
     /// Copies the given `bytes` to the internal buffer.
+    ///
+    /// Ends access to the most recently decoded record or batch, like
+    /// [`space()`](Self::space).
     pub fn write_all(&mut self, bytes: &[u8]) {
-        self.drop_batch();
-        if self.buffer.available_space() < bytes.len() {
-            self.consume();
-            self.buffer.shift_for_space(bytes.len());
-            if self.buffer.available_space() < bytes.len() {
-                let new_size =
-                    (self.buffer.capacity() * 2).max(self.buffer.capacity() + bytes.len());
-                self.buffer.grow(new_size);
-            }
-        }
-        // `buffer.space()` skips `self.space()`'s `MAX_RECORD_LEN` shift;
-        // the block above has already ensured `available_space >= bytes.len()`.
+        self.consume();
+        self.reserve(bytes.len());
         self.buffer.space()[..bytes.len()].copy_from_slice(bytes);
         self.fill(bytes.len());
+    }
+
+    fn reserve(&mut self, needed: usize) {
+        self.buffer.shift_for_space(needed);
+        if self.buffer.available_space() < needed {
+            let new_size = (self.buffer.capacity() * 2).max(self.buffer.available_data() + needed);
+            self.buffer.grow(new_size);
+        }
     }
 
     /// Ensure the compatibility buffer has at least `size` bytes.
@@ -780,15 +788,6 @@ impl<H: DecodeHeader> DbnFsm<H> {
             expand_compat,
         };
         ProcessResult::Record(rec_ref_buf.finalize(record_count))
-    }
-
-    fn drop_batch(&mut self) {
-        if let Some(undrained) = self.batch.undrained_offset() {
-            if let State::ConsumeBatch { read, .. } = &mut self.state {
-                *read = undrained;
-            }
-        }
-        self.batch.clear();
     }
 
     /// Advances the buffers past the data decoded by the previous call. No-op otherwise.
@@ -2889,6 +2888,173 @@ mod tests {
         );
         // Remaining record is still decodable; decoder is not wedged.
         assert!(matches!(fsm.process(), ProcessResult::Record(())));
+    }
+
+    const FULL_BUFFER_RECORDS: u32 = 64;
+
+    fn trade(instrument_id: u32) -> TradeMsg {
+        let mut trade = TradeMsg::default();
+        trade.hd.instrument_id = instrument_id;
+        trade
+    }
+
+    /// Returns an FSM whose buffer is full of trades with instrument IDs
+    /// `1..=FULL_BUFFER_RECORDS`.
+    fn full_buffer_fsm() -> DbnFsm {
+        let mut fsm = DbnFsm::builder()
+            .buffer_size(FULL_BUFFER_RECORDS as usize * size_of::<TradeMsg>())
+            .skip_metadata(true)
+            .input_dbn_version(Some(DBN_VERSION))
+            .unwrap()
+            .build()
+            .unwrap();
+        for id in 1..=FULL_BUFFER_RECORDS {
+            fsm.write_all(trade(id).as_ref());
+        }
+        assert_eq!(fsm.buffer.available_space(), 0);
+        fsm
+    }
+
+    /// Writes `trade` through `space()` and `fill()`.
+    fn fill_trade(fsm: &mut DbnFsm, trade: &TradeMsg) {
+        let len = size_of::<TradeMsg>();
+        let space = fsm.space();
+        assert!(space.len() >= len, "space() returned {} bytes", space.len());
+        space[..len].copy_from_slice(trade.as_ref());
+        fsm.fill(len);
+    }
+
+    fn drain_ids(fsm: &mut DbnFsm) -> Vec<u32> {
+        let mut ids = Vec::new();
+        loop {
+            match fsm.process() {
+                ProcessResult::Record(()) => ids.push(instrument_id(fsm.last_record().unwrap())),
+                ProcessResult::ReadMore(_) => return ids,
+                res => panic!("unexpected {res:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn test_space_reclaims_partially_drained_batch() {
+        let mut fsm = full_buffer_fsm();
+        let capacity = fsm.buffer.capacity();
+        let mut ids = Vec::new();
+        // Take one record of each batch, then refill the space it freed
+        for id in 1..=FULL_BUFFER_RECORDS {
+            assert!(matches!(fsm.process_batch(), ProcessResult::Record(_)));
+            ids.push(instrument_id(fsm.next_buffered_record().unwrap()));
+            fill_trade(&mut fsm, &trade(FULL_BUFFER_RECORDS + id));
+        }
+        ids.extend(drain_ids(&mut fsm));
+        assert_eq!(ids, (1..=2 * FULL_BUFFER_RECORDS).collect::<Vec<_>>());
+        assert_eq!(fsm.buffer.capacity(), capacity);
+    }
+
+    #[test]
+    fn test_space_grows_when_full_of_undecoded_records() {
+        let mut fsm = full_buffer_fsm();
+        let capacity = fsm.buffer.capacity();
+        fill_trade(&mut fsm, &trade(FULL_BUFFER_RECORDS + 1));
+        assert!(fsm.buffer.capacity() > capacity);
+        assert_eq!(
+            drain_ids(&mut fsm),
+            (1..=FULL_BUFFER_RECORDS + 1).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn test_write_all_reclaims_drained_batch() {
+        let mut fsm = full_buffer_fsm();
+        let capacity = fsm.buffer.capacity();
+        let ProcessResult::Record(count) = fsm.process_batch() else {
+            panic!("expected a batch");
+        };
+        let mut ids = Vec::new();
+        while let Some(rec) = fsm.next_buffered_record() {
+            ids.push(instrument_id(rec));
+        }
+        for id in 1..=count as u32 {
+            fsm.write_all(trade(FULL_BUFFER_RECORDS + id).as_ref());
+        }
+        ids.extend(drain_ids(&mut fsm));
+        assert_eq!(
+            ids,
+            (1..=FULL_BUFFER_RECORDS + count as u32).collect::<Vec<_>>()
+        );
+        assert_eq!(fsm.buffer.capacity(), capacity);
+    }
+
+    #[test]
+    fn test_space_ends_last_record() {
+        let mut fsm = no_metadata_fsm();
+        fsm.write_all(&two_trades());
+        assert!(matches!(fsm.process(), ProcessResult::Record(())));
+        assert_eq!(instrument_id(fsm.last_record().unwrap()), 1);
+        fsm.space();
+        assert!(fsm.last_record().is_none());
+        assert!(matches!(fsm.process(), ProcessResult::Record(())));
+        assert_eq!(instrument_id(fsm.last_record().unwrap()), 2);
+    }
+
+    #[test]
+    fn test_space_keeps_undrained_batch_records() {
+        let mut fsm = no_metadata_fsm();
+        fsm.write_all(&two_trades());
+        assert!(matches!(fsm.process_batch(), ProcessResult::Record(2)));
+        assert_eq!(instrument_id(fsm.next_buffered_record().unwrap()), 1);
+        fsm.space();
+        assert!(!fsm.has_buffered_record());
+        assert!(matches!(fsm.process_batch(), ProcessResult::Record(1)));
+        assert_eq!(instrument_id(fsm.next_buffered_record().unwrap()), 2);
+    }
+
+    /// Streams metadata and records through `space()` alone, starting from buffers
+    /// smaller than the prelude, a record, and the metadata.
+    #[rstest]
+    fn test_space_streams_from_any_buffer_size(
+        #[values(0, 8, 40, MAX_RECORD_LEN)] buffer_size: usize,
+    ) -> crate::Result<()> {
+        const REC_COUNT: u32 = 100;
+        let metadata = Metadata::builder()
+            .schema(Some(Schema::Trades))
+            .dataset(Dataset::XnasItch)
+            .start(1)
+            .stype_in(None)
+            .stype_out(SType::InstrumentId)
+            .build();
+        let mut stream = Vec::new();
+        let mut encoder = DbnEncoder::new(&mut stream, &metadata)?;
+        for id in 1..=REC_COUNT {
+            encoder.encode_record(&trade(id))?;
+        }
+
+        let mut fsm = DbnFsm::builder().buffer_size(buffer_size).build()?;
+        let mut src = stream.as_slice();
+        let mut has_metadata = false;
+        let mut ids = Vec::new();
+        loop {
+            while let Some(rec) = fsm.next_buffered_record() {
+                ids.push(instrument_id(rec));
+            }
+            match fsm.process_batch() {
+                ProcessResult::Record(_) => {}
+                ProcessResult::Metadata(_) => has_metadata = true,
+                ProcessResult::ReadMore(_) if src.is_empty() => break,
+                ProcessResult::ReadMore(_) => {
+                    let space = fsm.space();
+                    assert!(!space.is_empty());
+                    let len = space.len().min(src.len());
+                    space[..len].copy_from_slice(&src[..len]);
+                    fsm.fill(len);
+                    src = &src[len..];
+                }
+                ProcessResult::Err(err) => return Err(err),
+            }
+        }
+        assert!(has_metadata);
+        assert_eq!(ids, (1..=REC_COUNT).collect::<Vec<_>>());
+        Ok(())
     }
 
     /// Repeated upgrades must reuse the compat buffer rather than grow it.

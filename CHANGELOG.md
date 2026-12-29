@@ -5,6 +5,11 @@
 ### Enhancements
 - Added `TradingEvent` variant `ReferencePriceFixing`
 
+### Bug fixes
+- Fixed `DbnFsm::space()` returning an empty slice when the buffer was full and the
+  caller had taken only part of the last batch from `process_batch()`, or none of the
+  buffered records
+
 ## 0.79.0 - 2026-12-21
 
 ### Enhancements
