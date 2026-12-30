@@ -308,7 +308,7 @@ mod tests {
         let mut sb = StreamLayoutBuilder::new(1, SYMBOL_CSTR_LEN as u16);
         let mut trades = sb.layout_of::<TradeMsg>(v4::rtype::MBP_0);
         trades.finish_base();
-        trades.field(fields::SALE_CONDITION, "sale_condition");
+        trades.field(fields::TRADE_CONDITION, "trade_condition");
         trades.field(fields::TS_OUT, "ts_out");
         trades.finish();
         let mut custom = sb.record(RTYPE_CUSTOM, Schema::Trades as u16, "CustomMsg");
@@ -323,7 +323,7 @@ mod tests {
         sb.build().unwrap()
     }
 
-    /// A version 4 trades stream whose trades carry `sale_condition` and `ts_out`
+    /// A version 4 trades stream whose trades carry `trade_condition` and `ts_out`
     /// extension fields, followed by a record group and a record of an rtype with no
     /// compiled struct.
     fn extension_stream() -> Vec<u8> {
@@ -334,7 +334,7 @@ mod tests {
             &mut trade,
             layout.record_layout(v4::rtype::MBP_0).unwrap(),
             &[
-                (fields::SALE_CONDITION.id(), b"@"),
+                (fields::TRADE_CONDITION.id(), b"@"),
                 (fields::TS_OUT.id(), &ts_out),
             ],
         );
@@ -562,7 +562,7 @@ assert trade.instrument_id == 42_000
 assert trade.price == price
 assert trade.pretty_price == 4215.5
 assert trade.side == Side.BID
-assert trade.sale_condition == "@"
+assert trade.trade_condition == "@"
 assert trade.ts_out == ts_out
 
 assert trade.ts_index == trade.ts_recv
@@ -585,12 +585,12 @@ except AttributeError:
     pass
 
 names = dir(trade)
-assert "sale_condition" in names and "pretty_ts_out" in names and "price" in names
+assert "trade_condition" in names and "pretty_ts_out" in names and "price" in names
 assert "strike_price" not in names and "pretty_strike_price" not in names
 assert "to_dict" in names
 
 assert repr(trade).startswith("TradeMsg(ts_recv="), repr(trade)
-assert repr(trade).endswith(", sale_condition='@', ts_out=" + str(ts_out) + ")"), repr(trade)
+assert repr(trade).endswith(", trade_condition='@', ts_out=" + str(ts_out) + ")"), repr(trade)
 assert len(bytes(trade)) == 56 + 8 + 8
 # One object header and `Arc`, then the record
 assert trade.__sizeof__() == object().__sizeof__() + 8 + 56 + 8 + 8
@@ -627,8 +627,8 @@ except AttributeError:
 
 as_dict = trade.to_dict()
 assert list(as_dict)[:5] == ["ts_recv", "ts_event", "rtype", "publisher_id", "instrument_id"]
-assert list(as_dict)[-2:] == ["sale_condition", "ts_out"]
-assert as_dict["sale_condition"] == "@" and as_dict["ts_out"] == ts_out
+assert list(as_dict)[-2:] == ["trade_condition", "ts_out"]
+assert as_dict["trade_condition"] == "@" and as_dict["ts_out"] == ts_out
 
 # An rtype with no compiled struct
 assert type(custom) is RecordV4
@@ -679,8 +679,8 @@ with open(path, "rb") as fin:
 trade = decoder.decode()[1]
 names = dir(trade)
 assert "price" in names and "ts_recv" in names
-assert "sale_condition" not in names and "ts_out" not in names and "pretty_ts_out" not in names
-assert trade.sale_condition is None and trade.ts_out is None
+assert "trade_condition" not in names and "ts_out" not in names and "pretty_ts_out" not in names
+assert trade.trade_condition is None and trade.ts_out is None
 "#
                 ),
             );

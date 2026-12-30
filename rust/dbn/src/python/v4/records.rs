@@ -18,7 +18,7 @@ pub(super) static FIELD_INFOS: &[FieldInfo] = &[
     FieldInfo::new("ts_in_delta", fields::TS_IN_DELTA),
     FieldInfo::new("sequence", fields::SEQUENCE),
     FieldInfo::new("order_id", fields::ORDER_ID),
-    FieldInfo::new("sale_condition", fields::SALE_CONDITION),
+    FieldInfo::new("trade_condition", fields::TRADE_CONDITION),
     FieldInfo::new("channel_id", fields::CHANNEL_ID),
     FieldInfo::decimal("bid_px", fields::BID_PX),
     FieldInfo::decimal("ask_px", fields::ASK_PX),

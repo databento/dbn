@@ -42,8 +42,8 @@
 //!
 //! assert_eq!(rec.try_get::<TradeMsg>()?.size, 7);
 //! assert_eq!(rec.field(fields::PRICE).unwrap().raw, trade.price);
-//! // This stream's trades declare no `sale_condition`
-//! assert!(rec.field(fields::SALE_CONDITION).is_none());
+//! // This stream's trades declare no `trade_condition`
+//! assert!(rec.field(fields::TRADE_CONDITION).is_none());
 //! # Ok::<_, dbn::Error>(())
 //! ```
 
@@ -265,7 +265,7 @@ pub struct LabelDef {
 /// let mut sb = StreamLayoutBuilder::new(1, dbn::SYMBOL_CSTR_LEN as u16);
 /// let mut trades = sb.layout_of::<TradeMsg>(rtype::MBP_0);
 /// trades.finish_base();
-/// trades.field(fields::SALE_CONDITION, "sale_condition");
+/// trades.field(fields::TRADE_CONDITION, "trade_condition");
 /// trades.finish();
 /// let mut custom = sb.record(RTYPE_CUSTOM_TRADES, Schema::Trades as u16, "CustomTradeMsg");
 /// custom.field(fields::PRICE, "price");
@@ -754,19 +754,19 @@ mod tests {
         let mut sb = StreamLayoutBuilder::new(1, 8);
         {
             let mut r = sb.record(rtype::MBP_0, 0, "TradeMsg");
-            r.field(sale_condition::<[Char; 4]>(), "sale_condition");
+            r.field(trade_condition::<[Char; 4]>(), "trade_condition");
             r.finish();
         }
         let index = LayoutIndex::new(&sb.build().unwrap(), default_layout()).unwrap();
 
         assert!(index
-            .offset_of(rtype::MBP_0, sale_condition::<[Char; 4]>())
+            .offset_of(rtype::MBP_0, trade_condition::<[Char; 4]>())
             .is_some());
         assert!(index
-            .offset_of(rtype::MBP_0, fields::SALE_CONDITION)
+            .offset_of(rtype::MBP_0, fields::TRADE_CONDITION)
             .is_none());
         assert!(index
-            .offset_of(rtype::MBP_0, sale_condition::<[Char; 8]>())
+            .offset_of(rtype::MBP_0, trade_condition::<[Char; 8]>())
             .is_none());
     }
 
@@ -818,20 +818,20 @@ mod tests {
         })
     }
 
-    fn trades_opra_sale_condition() -> StreamLayout {
+    fn trades_opra_trade_condition() -> StreamLayout {
         trades_with_ext(|r| {
-            r.field(sale_condition::<Char>(), "sale_condition");
+            r.field(trade_condition::<Char>(), "trade_condition");
         })
     }
 
-    fn trades_sip_sale_condition() -> StreamLayout {
+    fn trades_sip_trade_condition() -> StreamLayout {
         trades_with_ext(|r| {
-            r.field(sale_condition::<[Char; 4]>(), "sale_condition");
+            r.field(trade_condition::<[Char; 4]>(), "trade_condition");
         })
     }
 
-    fn sale_condition<T: FieldType>() -> Field<T> {
-        Field::new(fields::SALE_CONDITION.id())
+    fn trade_condition<T: FieldType>() -> Field<T> {
+        Field::new(fields::TRADE_CONDITION.id())
     }
 
     pub(super) fn sample_trade() -> v4::TradeMsg {
@@ -957,7 +957,8 @@ mod tests {
         let ts_out = ts_out_index
             .offset_of(rtype::MBP_0, fields::TS_OUT)
             .unwrap();
-        let opra_index = LayoutIndex::new(&trades_opra_sale_condition(), default_layout()).unwrap();
+        let opra_index =
+            LayoutIndex::new(&trades_opra_trade_condition(), default_layout()).unwrap();
         let buf = trade_with_ext::<64>(&777u64.to_le_bytes());
         let rec = opra_index.resolve(buf.as_rec_ref()).unwrap();
 
@@ -965,27 +966,27 @@ mod tests {
     }
 
     #[test]
-    fn sale_condition_reads_at_each_datasets_type() {
-        let opra_idx = LayoutIndex::new(&trades_opra_sale_condition(), default_layout()).unwrap();
+    fn trade_condition_reads_at_each_datasets_type() {
+        let opra_idx = LayoutIndex::new(&trades_opra_trade_condition(), default_layout()).unwrap();
         let buf = trade_with_ext::<64>(b"@");
         let rec = opra_idx.resolve(buf.as_rec_ref()).unwrap();
-        assert_eq!(rec.field(sale_condition::<Char>()), Some(b'@' as c_char));
-        assert!(rec.field(sale_condition::<[Char; 4]>()).is_none());
+        assert_eq!(rec.field(trade_condition::<Char>()), Some(b'@' as c_char));
+        assert!(rec.field(trade_condition::<[Char; 4]>()).is_none());
 
-        let sip_idx = LayoutIndex::new(&trades_sip_sale_condition(), default_layout()).unwrap();
+        let sip_idx = LayoutIndex::new(&trades_sip_trade_condition(), default_layout()).unwrap();
         let buf = trade_with_ext::<64>(b"@ TI");
         let rec = sip_idx.resolve(buf.as_rec_ref()).unwrap();
         assert_eq!(
-            rec.field(sale_condition::<[Char; 4]>()),
+            rec.field(trade_condition::<[Char; 4]>()),
             Some((*b"@ TI").map(|b| b as c_char))
         );
-        assert!(rec.field(sale_condition::<Char>()).is_none());
+        assert!(rec.field(trade_condition::<Char>()).is_none());
     }
 
     #[rstest]
-    #[case::opra(trades_opra_sale_condition(), 1)]
-    #[case::sip(trades_sip_sale_condition(), 4)]
-    fn sale_condition_layouts_stay_castable(#[case] stream: StreamLayout, #[case] size: u16) {
+    #[case::opra(trades_opra_trade_condition(), 1)]
+    #[case::sip(trades_sip_trade_condition(), 4)]
+    fn trade_condition_layouts_stay_castable(#[case] stream: StreamLayout, #[case] size: u16) {
         let index = LayoutIndex::new(&stream, default_layout()).unwrap();
         assert_eq!(index.verdict(rtype::MBP_0), Some(Verdict::Compiled));
 
@@ -994,7 +995,7 @@ mod tests {
         let cond = rec
             .field_defs
             .iter()
-            .find(|f| f.field_id == fields::SALE_CONDITION.id())
+            .find(|f| f.field_id == fields::TRADE_CONDITION.id())
             .unwrap();
         assert_eq!(cond.type_id, <Char as FieldType>::TYPE_ID);
         assert_eq!(cond.size, size);
@@ -1004,8 +1005,8 @@ mod tests {
 
     #[rstest]
     #[case::ts_out(trades_with_ts_out())]
-    #[case::opra(trades_opra_sale_condition())]
-    #[case::sip(trades_sip_sale_condition())]
+    #[case::opra(trades_opra_trade_condition())]
+    #[case::sip(trades_sip_trade_condition())]
     fn extensions_are_8_aligned(#[case] stream: StreamLayout) {
         let rec = stream.record_layout(rtype::MBP_0).unwrap();
         assert_eq!(

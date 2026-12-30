@@ -591,8 +591,8 @@ mod tests {
         )
     }
 
-    fn sale_condition<T: FieldType>() -> Field<T> {
-        Field::new(dbn_v4::fields::SALE_CONDITION.id())
+    fn trade_condition<T: FieldType>() -> Field<T> {
+        Field::new(dbn_v4::fields::TRADE_CONDITION.id())
     }
 
     fn assert_offset_of_matches_rust<T: FieldType>(
@@ -625,27 +625,27 @@ mod tests {
     #[test]
     fn offset_of_resolves_each_declared_type() {
         let declare_char = |r: &mut RecordLayoutBuilder<'_>| {
-            r.field(sale_condition::<Char>(), "sale_condition");
+            r.field(trade_condition::<Char>(), "trade_condition");
         };
         let declare_array = |r: &mut RecordLayoutBuilder<'_>| {
-            r.field(sale_condition::<[Char; 4]>(), "sale_condition");
+            r.field(trade_condition::<[Char; 4]>(), "trade_condition");
         };
-        assert!(assert_offset_of_matches_rust(declare_char, sale_condition::<Char>()) > 0);
+        assert!(assert_offset_of_matches_rust(declare_char, trade_condition::<Char>()) > 0);
         assert_eq!(
-            assert_offset_of_matches_rust(declare_char, sale_condition::<[Char; 4]>()),
+            assert_offset_of_matches_rust(declare_char, trade_condition::<[Char; 4]>()),
             -1
         );
-        assert!(assert_offset_of_matches_rust(declare_array, sale_condition::<[Char; 4]>()) > 0);
+        assert!(assert_offset_of_matches_rust(declare_array, trade_condition::<[Char; 4]>()) > 0);
         assert_eq!(
-            assert_offset_of_matches_rust(declare_array, sale_condition::<[Char; 8]>()),
-            -1
-        );
-        assert_eq!(
-            assert_offset_of_matches_rust(declare_array, sale_condition::<Char>()),
+            assert_offset_of_matches_rust(declare_array, trade_condition::<[Char; 8]>()),
             -1
         );
         assert_eq!(
-            assert_offset_of_matches_rust(|_| {}, sale_condition::<Char>()),
+            assert_offset_of_matches_rust(declare_array, trade_condition::<Char>()),
+            -1
+        );
+        assert_eq!(
+            assert_offset_of_matches_rust(|_| {}, trade_condition::<Char>()),
             -1
         );
     }

@@ -601,7 +601,7 @@ mod tests {
         enums::rtype,
         layout::LayoutIndex,
         test_utils::{
-            as_ref, mbo_v4, trade_v4, trade_v4_with_sale_condition, trades_with_sale_condition,
+            as_ref, mbo_v4, trade_v4, trade_v4_with_trade_condition, trades_with_trade_condition,
         },
         v1, v3,
         v4::{layouts::default_layout, types::Char},
@@ -835,15 +835,15 @@ mod tests {
         assert!(buf.as_ref().len() <= MAX_RECORD_LEN);
     }
 
-    fn trade_with_sale_condition() -> (LayoutIndex, Vec<u64>) {
-        let metadata = trades_with_sale_condition::<Char>();
+    fn trade_with_trade_condition() -> (LayoutIndex, Vec<u64>) {
+        let metadata = trades_with_trade_condition::<Char>();
         let index = LayoutIndex::new(metadata.layout.as_ref().unwrap(), default_layout()).unwrap();
-        (index, trade_v4_with_sale_condition(&metadata, b"@"))
+        (index, trade_v4_with_trade_condition(&metadata, b"@"))
     }
 
     #[rstest]
     fn v4_copied_base_becomes_base_only(#[values(false, true)] is_set: bool) {
-        let (_, trade) = trade_with_sale_condition();
+        let (_, trade) = trade_with_trade_condition();
         let rec = as_ref(&trade);
         #[allow(clippy::clone_on_copy)]
         let base = rec.get::<crate::v4::TradeMsg>().unwrap().clone();
@@ -874,7 +874,7 @@ mod tests {
 
     #[test]
     fn v4_rec_copy_keeps_extensions() {
-        let (index, trade) = trade_with_sale_condition();
+        let (index, trade) = trade_with_trade_condition();
         let resolved = index.resolve(as_ref(&trade)).unwrap();
         let rec = resolved.try_get::<crate::v4::TradeMsg>().unwrap();
 
@@ -896,13 +896,13 @@ mod tests {
         assert_eq!(
             from_rec.as_ref()[mem::size_of::<crate::v4::TradeMsg>()],
             b'@',
-            "sale_condition extension kept"
+            "trade_condition extension kept"
         );
     }
 
     #[test]
     fn v4_rec_copy_beyond_capacity_errors() {
-        let (index, trade) = trade_with_sale_condition();
+        let (index, trade) = trade_with_trade_condition();
         let rec = index.resolve(as_ref(&trade)).unwrap();
         assert!(
             crate::v4::RecordBuf::<{ mem::size_of::<crate::v4::TradeMsg>() }>::try_from(rec)

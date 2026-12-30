@@ -48,12 +48,12 @@ fn forward_compatible() -> dbn::Result<()> {
     println!("\n== Forward compatibility: the producer is newer ==");
 
     // A later release moved `channel_id` into the trades base and populates OPRA's
-    // last-sale `sale_condition` as an extension field. Growing the base keeps the rtype.
+    // last-sale `trade_condition` as an extension field. Growing the base keeps the rtype.
     let mut sb = StreamLayoutBuilder::new(1, SYMBOL_CSTR_LEN);
     let mut trades = sb.layout_of::<TradeMsg>(rtype::MBP_0);
     trades.field(fields::CHANNEL_ID, "channel_id");
     trades.finish_base();
-    trades.field(fields::SALE_CONDITION, "sale_condition");
+    trades.field(fields::TRADE_CONDITION, "trade_condition");
     trades.finish();
     let layout = sb.build()?;
     let declared = layout.record_layout(rtype::MBP_0).unwrap().clone();
@@ -64,7 +64,7 @@ fn forward_compatible() -> dbn::Result<()> {
         &declared,
         &[
             (fields::CHANNEL_ID.id(), &[3]),
-            (fields::SALE_CONDITION.id(), b"@"),
+            (fields::TRADE_CONDITION.id(), b"@"),
         ],
     );
     let encoded = encode(layout, false, &[trade.as_rec_ref()])?;
@@ -88,11 +88,11 @@ fn forward_compatible() -> dbn::Result<()> {
     assert_eq!(base.price, sample_trade().price);
 
     let channel_id = rec.field(fields::CHANNEL_ID).unwrap();
-    let sale_condition = rec.field(fields::SALE_CONDITION).unwrap();
+    let trade_condition = rec.field(fields::TRADE_CONDITION).unwrap();
     assert_eq!(channel_id, 3);
-    assert_eq!(sale_condition, b'@' as c_char);
-    let sale = index.rec_offset::<TradeMsg, _>(fields::SALE_CONDITION)?;
-    assert_eq!(base.field_at(sale), Some(sale_condition));
+    assert_eq!(trade_condition, b'@' as c_char);
+    let sale = index.rec_offset::<TradeMsg, _>(fields::TRADE_CONDITION)?;
+    assert_eq!(base.field_at(sale), Some(trade_condition));
     println!(
         "  record {} bytes, base {} (compiled {})",
         rec.record_size(),
@@ -100,9 +100,9 @@ fn forward_compatible() -> dbn::Result<()> {
         size_of::<TradeMsg>(),
     );
     println!(
-        "  base cast price {}, grown base channel_id {channel_id}, extension sale_condition {:?}",
+        "  base cast price {}, grown base channel_id {channel_id}, extension trade_condition {:?}",
         Px(base.price),
-        sale_condition as u8 as char
+        trade_condition as u8 as char
     );
     Ok(())
 }

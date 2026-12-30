@@ -350,8 +350,8 @@ mod tests {
         layout::FieldDef,
         test_utils::{
             as_ref, mbo_v3, mbo_v4, mbp10_v3, mbp10_v4, settlement_v4_with_refs, stats_with_refs,
-            symbol_mapping_v3, symbol_mapping_v4, trade_v4_with_sale_condition,
-            trades_with_sale_condition,
+            symbol_mapping_v3, symbol_mapping_v4, trade_v4_with_trade_condition,
+            trades_with_trade_condition,
         },
         v4::{fields, rtype, types::Char},
         Schema, UNDEF_DATE, UNDEF_TIMESTAMP,
@@ -518,18 +518,18 @@ mod tests {
     }
 
     #[rstest]
-    #[case::sip(trades_with_sale_condition::<[Char; 4]>(), b"@\0T\t", r#"["@",null,"T","\t"]"#)]
-    #[case::opra(trades_with_sale_condition::<Char>(), b"I", r#""I""#)]
-    fn sale_condition_follows_compiled_fields(
+    #[case::sip(trades_with_trade_condition::<[Char; 4]>(), b"@\0T\t", r#"["@",null,"T","\t"]"#)]
+    #[case::opra(trades_with_trade_condition::<Char>(), b"I", r#""I""#)]
+    fn trade_condition_follows_compiled_fields(
         #[case] metadata: Metadata,
-        #[case] sale_condition: &[u8],
+        #[case] trade_condition: &[u8],
         #[case] expected: &str,
     ) {
-        let buf = trade_v4_with_sale_condition(&metadata, sale_condition);
+        let buf = trade_v4_with_trade_condition(&metadata, trade_condition);
         let json = encode_v4(&metadata, as_ref(&buf), (false, false, false)).unwrap();
         assert!(
             json.ends_with(&format!(
-                "\"sequence\":88,\"sale_condition\":{expected}}}\n"
+                "\"sequence\":88,\"trade_condition\":{expected}}}\n"
             )),
             "{json}"
         );
@@ -543,7 +543,7 @@ mod tests {
     fn short_record_errors() {
         let trade = trade_v4();
         let res = encode_v4(
-            &trades_with_sale_condition::<[Char; 4]>(),
+            &trades_with_trade_condition::<[Char; 4]>(),
             RecordRef::from(&trade),
             (false, false, false),
         );
@@ -555,8 +555,8 @@ mod tests {
 
     #[rstest]
     fn typed_record_borrowed_with_extensions_errors(#[values(false, true)] with_sym: bool) {
-        let metadata = trades_with_sale_condition::<[Char; 4]>();
-        let buf = trade_v4_with_sale_condition(&metadata, b"@\0T\t");
+        let metadata = trades_with_trade_condition::<[Char; 4]>();
+        let buf = trade_v4_with_trade_condition(&metadata, b"@\0T\t");
         let rec_ref = as_ref(&buf);
         let trade = rec_ref.get::<v4::TradeMsg>().unwrap();
         let mut encoder = Encoder::new(Vec::new(), &metadata, false, false, false).unwrap();

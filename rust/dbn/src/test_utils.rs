@@ -212,15 +212,15 @@ pub fn symbol_mapping_v3() -> v3::SymbolMappingMsg {
     .unwrap()
 }
 
-pub fn trades_with_sale_condition<T: fields::FixedWidth>() -> Metadata {
+pub fn trades_with_trade_condition<T: fields::FixedWidth>() -> Metadata {
     let mut sb = StreamLayoutBuilder::new(1, crate::compat::SYMBOL_CSTR_LEN_V3 as u16);
     {
         let mut r = sb.record(v4::rtype::MBP_0, Schema::Trades as u16, v4::TradeMsg::NAME);
         v4::TradeMsg::add_fields(&mut r);
         r.finish_base();
         r.field(
-            fields::Field::<T>::new(fields::SALE_CONDITION.id()),
-            "sale_condition",
+            fields::Field::<T>::new(fields::TRADE_CONDITION.id()),
+            "trade_condition",
         );
         r.finish();
     }
@@ -229,7 +229,7 @@ pub fn trades_with_sale_condition<T: fields::FixedWidth>() -> Metadata {
     metadata
 }
 
-pub fn trade_v4_with_sale_condition(metadata: &Metadata, sale_condition: &[u8]) -> Vec<u64> {
+pub fn trade_v4_with_trade_condition(metadata: &Metadata, trade_condition: &[u8]) -> Vec<u64> {
     let rec = &metadata.layout.as_ref().unwrap().record_layouts[0];
     let mut trade = trade_v4();
     let mut bytes = vec![0; usize::from(rec.record_size())];
@@ -239,7 +239,7 @@ pub fn trade_v4_with_sale_condition(metadata: &Metadata, sale_condition: &[u8]) 
         bytes[..size_of::<v4::TradeMsg>()].copy_from_slice(as_u8_slice(&trade));
     }
     let start = size_of::<v4::TradeMsg>();
-    bytes[start..start + sale_condition.len()].copy_from_slice(sale_condition);
+    bytes[start..start + trade_condition.len()].copy_from_slice(trade_condition);
     aligned(&bytes)
 }
 

@@ -342,8 +342,8 @@ mod tests {
         encode::{csv, DbnEncodable, EncodeRecord, EncodeRecordTextExt},
         test_utils::{
             as_ref, mbo_v3, mbo_v4, mbp10_v3, mbp10_v4, settlement_v4_with_refs, stats_with_refs,
-            symbol_mapping_v3, symbol_mapping_v4, trade_v4_with_sale_condition,
-            trades_with_sale_condition,
+            symbol_mapping_v3, symbol_mapping_v4, trade_v4_with_trade_condition,
+            trades_with_trade_condition,
         },
         v4::types::Char,
         Schema, UNDEF_DATE, UNDEF_TIMESTAMP,
@@ -441,19 +441,19 @@ mod tests {
 
     #[rstest]
     #[case::sip(
-        trades_with_sale_condition::<[Char; 4]>(),
+        trades_with_trade_condition::<[Char; 4]>(),
         b"@\0T\t",
-        "sale_condition_00,sale_condition_01,sale_condition_02,sale_condition_03",
+        "trade_condition_00,trade_condition_01,trade_condition_02,trade_condition_03",
         "@,,T,\\t"
     )]
-    #[case::opra(trades_with_sale_condition::<Char>(), b"I", "sale_condition", "I")]
-    fn sale_condition_follows_compiled_fields(
+    #[case::opra(trades_with_trade_condition::<Char>(), b"I", "trade_condition", "I")]
+    fn trade_condition_follows_compiled_fields(
         #[case] metadata: Metadata,
-        #[case] sale_condition: &[u8],
+        #[case] trade_condition: &[u8],
         #[case] expected_header: &str,
         #[case] expected: &str,
     ) {
-        let buf = trade_v4_with_sale_condition(&metadata, sale_condition);
+        let buf = trade_v4_with_trade_condition(&metadata, trade_condition);
         let csv = encode_v4(&metadata, [as_ref(&buf)], b',', false, false).unwrap();
         let (header, row) = csv.split_once('\n').unwrap();
         assert!(
@@ -561,8 +561,8 @@ mod tests {
 
     #[rstest]
     fn typed_record_borrowed_with_extensions_errors(#[values(false, true)] with_sym: bool) {
-        let metadata = trades_with_sale_condition::<[Char; 4]>();
-        let buf = trade_v4_with_sale_condition(&metadata, b"@\0T\t");
+        let metadata = trades_with_trade_condition::<[Char; 4]>();
+        let buf = trade_v4_with_trade_condition(&metadata, b"@\0T\t");
         let rec_ref = as_ref(&buf);
         let trade = rec_ref.get::<v4::TradeMsg>().unwrap();
         let mut encoder = Encoder::builder(Vec::new(), &metadata)

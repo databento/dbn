@@ -354,12 +354,12 @@ impl LayoutIndex {
     /// let mut sb = StreamLayoutBuilder::new(1, dbn::SYMBOL_CSTR_LEN as u16);
     /// let mut trades = sb.layout_of::<TradeMsg>(rtype::MBP_0);
     /// trades.finish_base();
-    /// trades.field(fields::SALE_CONDITION, "sale_condition");
+    /// trades.field(fields::TRADE_CONDITION, "trade_condition");
     /// trades.finish();
     /// let index = LayoutIndex::new(&sb.build()?, default_layout())?;
     ///
-    /// let sale_condition = index.rec_offset::<TradeMsg, EnumChar>(fields::SALE_CONDITION)?;
-    /// assert!(sale_condition.is_extension());
+    /// let trade_condition = index.rec_offset::<TradeMsg, EnumChar>(fields::TRADE_CONDITION)?;
+    /// assert!(trade_condition.is_extension());
     /// # Ok::<_, dbn::Error>(())
     /// ```
     pub fn rec_offset<R, T>(&self, field: Field<T>) -> crate::Result<RecOffset<R, T>>

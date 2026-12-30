@@ -745,8 +745,8 @@ mod tests {
         {
             let mut r = sb.record(rtype::MBP_0, 0, "TradeMsg");
             r.field(
-                Field::<[Char; 4]>::new(fields::SALE_CONDITION.id()),
-                "sale_condition",
+                Field::<[Char; 4]>::new(fields::TRADE_CONDITION.id()),
+                "trade_condition",
             );
             r.finish();
         }
@@ -754,7 +754,7 @@ mod tests {
         let cond = layout.record_layouts[0]
             .field_defs
             .iter()
-            .find(|f| f.field_id == fields::SALE_CONDITION.id())
+            .find(|f| f.field_id == fields::TRADE_CONDITION.id())
             .unwrap();
         assert!(cond.is_array());
         assert_eq!(cond.type_id, Char::TYPE_ID);
@@ -838,16 +838,16 @@ mod tests {
         });
         let mut r = sb.layout_of::<crate::v4::TradeMsg>(rtype::MBP_0);
         r.finish_base();
-        r.labeled_field(fields::SALE_CONDITION, "sale_condition", label_idx);
+        r.labeled_field(fields::TRADE_CONDITION, "trade_condition", label_idx);
         r.finish();
         let layout = sb.build().unwrap();
         let rec = layout.record_layout(rtype::MBP_0).unwrap();
-        let sale_condition = rec
+        let trade_condition = rec
             .field_defs
             .iter()
-            .find(|f| f.field_id == fields::SALE_CONDITION.id())
+            .find(|f| f.field_id == fields::TRADE_CONDITION.id())
             .unwrap();
-        assert_eq!(sale_condition.def_index, label_idx);
+        assert_eq!(trade_condition.def_index, label_idx);
         assert_eq!(
             layout.label_defs[usize::from(label_idx)].name,
             "LastSaleType"
@@ -860,8 +860,8 @@ mod tests {
         let mut sb = StreamLayoutBuilder::new(1, 8);
         let mut r = sb.record(rtype::MBP_0, 0, "Sample");
         r.labeled_field(
-            Field::<Char>::new(fields::SALE_CONDITION.id()),
-            "sale_condition",
+            Field::<Char>::new(fields::TRADE_CONDITION.id()),
+            "trade_condition",
             0,
         );
     }

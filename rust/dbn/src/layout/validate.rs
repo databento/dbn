@@ -354,7 +354,7 @@ mod tests {
         let mut sb = StreamLayoutBuilder::new(1, SYMBOL_WIDTH);
         let mut r = sb.layout_of::<TradeMsg>(rtype::MBP_0);
         r.finish_base();
-        r.field(fields::SALE_CONDITION, "sale_condition");
+        r.field(fields::TRADE_CONDITION, "trade_condition");
         r.finish();
         let mut layout = sb.build().unwrap();
         validate(&layout, SYMBOL_WIDTH).unwrap();

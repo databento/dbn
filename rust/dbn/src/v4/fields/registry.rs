@@ -44,8 +44,8 @@ pub const TS_IN_DELTA: Field<i32> = Field::new(0x17);
 pub const SEQUENCE: Field<u32> = Field::new(0x18);
 /// Field ID for `order_id`.
 pub const ORDER_ID: Field<u64> = Field::new(0x19);
-/// Field ID for `sale_condition`.
-pub const SALE_CONDITION: Field<EnumChar> = Field::new(0x1A);
+/// Field ID for `trade_condition`.
+pub const TRADE_CONDITION: Field<EnumChar> = Field::new(0x1A);
 /// Field ID for `channel_id`.
 pub const CHANNEL_ID: Field<u8> = Field::new(0x1B);
 /// Field ID for `bid_px`.

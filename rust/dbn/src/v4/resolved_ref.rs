@@ -428,7 +428,9 @@ mod tests {
     use super::*;
     use crate::{
         layout::StreamLayoutBuilder,
-        test_utils::{as_ref, trade_v4, trade_v4_with_sale_condition, trades_with_sale_condition},
+        test_utils::{
+            as_ref, trade_v4, trade_v4_with_trade_condition, trades_with_trade_condition,
+        },
         v4::{layouts::default_layout, rtype, types::Char, MboMsg, TradeMsg},
         Schema,
     };
@@ -439,13 +441,13 @@ mod tests {
         hasher.finish()
     }
 
-    fn sale_condition_index() -> (LayoutIndex, Vec<u64>, Vec<u64>) {
-        let metadata = trades_with_sale_condition::<Char>();
+    fn trade_condition_index() -> (LayoutIndex, Vec<u64>, Vec<u64>) {
+        let metadata = trades_with_trade_condition::<Char>();
         let index = LayoutIndex::new(metadata.layout.as_ref().unwrap(), default_layout()).unwrap();
         (
             index,
-            trade_v4_with_sale_condition(&metadata, b"@"),
-            trade_v4_with_sale_condition(&metadata, b"T"),
+            trade_v4_with_trade_condition(&metadata, b"@"),
+            trade_v4_with_trade_condition(&metadata, b"T"),
         )
     }
 
@@ -460,7 +462,7 @@ mod tests {
 
     #[test]
     fn rec_covers_extension_fields() {
-        let (index, trade, _) = sale_condition_index();
+        let (index, trade, _) = trade_condition_index();
         let resolved = index.resolve(as_ref(&trade)).unwrap();
         let rec = resolved.try_get::<TradeMsg>().unwrap();
 
@@ -474,7 +476,7 @@ mod tests {
 
     #[test]
     fn rec_eq_and_hash_cover_extension_fields() {
-        let (index, at, t) = sale_condition_index();
+        let (index, at, t) = trade_condition_index();
         let at = index.resolve(as_ref(&at)).unwrap();
         let t = index.resolve(as_ref(&t)).unwrap();
         let at_rec = at.try_get::<TradeMsg>().unwrap();
@@ -489,7 +491,7 @@ mod tests {
 
     #[test]
     fn resolve_rejects_undeclared_rtype() {
-        let (index, _, _) = sale_condition_index();
+        let (index, _, _) = trade_condition_index();
         let mbo = MboMsg::default();
         let err = index.resolve(RecordRef::from(&mbo)).unwrap_err();
         assert!(err.to_string().contains("declares no record"), "{err}");
@@ -497,7 +499,7 @@ mod tests {
 
     #[test]
     fn resolve_rejects_length_mismatch() {
-        let (index, _, _) = sale_condition_index();
+        let (index, _, _) = trade_condition_index();
         let trade = trade_v4();
         let err = index.resolve(RecordRef::from(&trade)).unwrap_err();
         assert!(err.to_string().contains("has length"), "{err}");
@@ -526,7 +528,7 @@ mod tests {
 
     #[test]
     fn raw_bytes_constructor_resolves() {
-        let (index, trade, _) = sale_condition_index();
+        let (index, trade, _) = trade_condition_index();
         let rec = as_ref(&trade);
         let bytes = rec.as_ref();
         // SAFETY: `bytes` is aligned and holds a complete v4 record

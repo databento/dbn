@@ -30,7 +30,7 @@ use crate::metadata::{MappingInterval, SymbolMapping};
 use crate::record::{MboMsg, RecordHeader, TradeMsg, WithTsOut};
 use crate::test_utils::{
     as_ref, mbo_v4, settlement_v4_with_refs, stats_with_refs, trade_v4,
-    trade_v4_with_sale_condition, trades_with_sale_condition,
+    trade_v4_with_trade_condition, trades_with_trade_condition,
 };
 use crate::v4::{self, types::Char};
 use crate::{
@@ -908,8 +908,8 @@ fn test_nul_and_non_ascii_chars_are_empty<F: Format>(#[case] _format: F) {
 #[case::arrow(Arrow)]
 #[cfg_attr(feature = "parquet", case::parquet(Parquet))]
 fn test_v4_extension_field_columns<F: Format>(#[case] _format: F) {
-    let metadata = trades_with_sale_condition::<[Char; 4]>();
-    let record = trade_v4_with_sale_condition(&metadata, b"@\0T\t");
+    let metadata = trades_with_trade_condition::<[Char; 4]>();
+    let record = trade_v4_with_trade_condition(&metadata, b"@\0T\t");
     let mut buf = Vec::new();
     {
         let mut encoder = V4EncoderBuilder::<F::File<_>>::new(&mut buf, &metadata)
@@ -924,16 +924,16 @@ fn test_v4_extension_field_columns<F: Format>(#[case] _format: F) {
         names[names.len() - 5..],
         [
             "sequence",
-            "sale_condition_00",
-            "sale_condition_01",
-            "sale_condition_02",
-            "sale_condition_03"
+            "trade_condition_00",
+            "trade_condition_01",
+            "trade_condition_02",
+            "trade_condition_03"
         ]
     );
-    let sale_condition: Vec<_> = (0..4)
-        .map(|i| column::<StringArray>(&batch, &format!("sale_condition_{i:02}")).value(0))
+    let trade_condition: Vec<_> = (0..4)
+        .map(|i| column::<StringArray>(&batch, &format!("trade_condition_{i:02}")).value(0))
         .collect();
-    assert_eq!(sale_condition, ["@", "", "T", "\t"]);
+    assert_eq!(trade_condition, ["@", "", "T", "\t"]);
 }
 
 #[rstest]
@@ -989,8 +989,8 @@ fn test_v4_typed_record_borrowed_with_extensions_errors<F: Format>(
     #[case] _format: F,
     #[values(false, true)] with_sym: bool,
 ) {
-    let metadata = trades_with_sale_condition::<[Char; 4]>();
-    let record = trade_v4_with_sale_condition(&metadata, b"@\0T\t");
+    let metadata = trades_with_trade_condition::<[Char; 4]>();
+    let record = trade_v4_with_trade_condition(&metadata, b"@\0T\t");
     let rec_ref = as_ref(&record);
     let trade = rec_ref.get::<v4::TradeMsg>().unwrap();
     let mut buf = Vec::new();

@@ -1546,8 +1546,8 @@ mod tests {
         let trade_id = index
             .offset_of(crate::v4::rtype::CMBP_1, fields::TRADE_ID)
             .unwrap();
-        let sale_cond = index
-            .offset_of(crate::v4::rtype::CMBP_1, fields::SALE_CONDITION)
+        let trade_cond = index
+            .offset_of(crate::v4::rtype::CMBP_1, fields::TRADE_CONDITION)
             .unwrap();
         assert!(trade_id.is_extension());
         assert_eq!(
@@ -1568,8 +1568,8 @@ mod tests {
             b'A' as c_char
         );
         assert_eq!(quote.field_at(trade_id).unwrap(), 0);
-        assert_eq!(quote.field(fields::SALE_CONDITION).unwrap(), 0);
-        assert_eq!(quote.field_at(sale_cond), Some(0));
+        assert_eq!(quote.field(fields::TRADE_CONDITION).unwrap(), 0);
+        assert_eq!(quote.field_at(trade_cond), Some(0));
         assert!(quote.field(fields::TS_OUT).is_none());
 
         let trade = decoder.decode_resolved()?.unwrap();
@@ -1583,7 +1583,7 @@ mod tests {
             })
         );
         assert_eq!(trade.field_at(trade_id).unwrap(), 4_118_203);
-        assert_eq!(trade.field_at(sale_cond).unwrap(), b'I' as c_char);
+        assert_eq!(trade.field_at(trade_cond).unwrap(), b'I' as c_char);
         assert!(trade.field(fields::TS_OUT).is_none());
         assert!(decoder.decode_ref()?.is_none());
         Ok(())
@@ -2339,22 +2339,22 @@ mod tests {
     #[test]
     fn test_v4_decode_resolved_skips_undeclared_rtype() -> Result<()> {
         use crate::{
-            test_utils::{as_ref, trade_v4_with_sale_condition, trades_with_sale_condition},
+            test_utils::{as_ref, trade_v4_with_trade_condition, trades_with_trade_condition},
             v4::types::EnumChar,
         };
 
-        let metadata = trades_with_sale_condition::<EnumChar>();
-        let trade = trade_v4_with_sale_condition(&metadata, b"@");
+        let metadata = trades_with_trade_condition::<EnumChar>();
+        let trade = trade_v4_with_trade_condition(&metadata, b"@");
         let mut encoded = Vec::new();
         crate::encode::dbn::v4::Encoder::new(&mut encoded, &metadata)?;
         encoded.extend_from_slice(as_ref(&trade).as_ref());
         encoded.extend_from_slice(mbo_v4().as_ref());
         encoded.extend_from_slice(as_ref(&trade).as_ref());
         let mut decoder = crate::decode::dbn::v4::Decoder::with_fsm(encoded.as_slice(), fsm_v4()?)?;
-        let sale_condition = decoder
+        let trade_condition = decoder
             .layout_index()
             .unwrap()
-            .rec_offset::<crate::v4::TradeMsg, _>(fields::SALE_CONDITION)?;
+            .rec_offset::<crate::v4::TradeMsg, _>(fields::TRADE_CONDITION)?;
 
         let first = decoder
             .decode_resolved()?
@@ -2362,7 +2362,7 @@ mod tests {
             .try_get::<crate::v4::TradeMsg>()?;
         assert_eq!(first.price, trade_v4().price);
         assert_eq!(first.as_ref(), as_ref(&trade).as_ref());
-        assert_eq!(first.field_at(sale_condition), Some(b'@' as c_char));
+        assert_eq!(first.field_at(trade_condition), Some(b'@' as c_char));
         let err = decoder.decode_resolved().unwrap_err();
         assert!(err.to_string().contains("declares no record"), "{err}");
         let third = decoder.decode_resolved()?.unwrap();
