@@ -17,6 +17,8 @@
   upgrades less, such as `AsIs` after `new()`
 - Fixed `SymbolSplitter` dropping the symbols and mappings from each split's metadata
   when `stype_in` is `instrument_id`
+- Fixed `--schema tbbo` in the `dbn` CLI filtering out TBBO records when decoding or
+  upgrading to DBN version 4 (credit: @wtn)
 
 ## 0.79.0 - 2026-12-21
 

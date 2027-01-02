@@ -11,7 +11,7 @@ use dbn::{
         dbn::dbn_version_of, DbnMetadata, DbnRecordDecoder, DecodeRecordRef, DynDecoder, DynReader,
         MergeDecoder, MergeRecordDecoder,
     },
-    Compression, RecordHeaderKind, VersionUpgradePolicy,
+    Compression, RecordHeaderKind, Schema, VersionUpgradePolicy,
 };
 use dbn_cli::{
     encode::{
@@ -52,6 +52,19 @@ fn wrap_frag(args: &Args, decoder: impl DecodeRecordRef) -> impl DecodeRecordRef
 
 /// assume no ts_out for fragments
 const FRAG_TS_OUT: bool = false;
+
+fn wrap_v4_frag(
+    args: &Args,
+    decoder: impl DecodeRecordRef<dbn::v4::RecordHeader>,
+) -> impl DecodeRecordRef<dbn::v4::RecordHeader> + DbnMetadata {
+    // Without metadata, upgraded TBBO records keep the MBP-1 rtype
+    let schema = args.schema_filter.map(|schema| match schema {
+        Schema::Tbbo => Schema::Mbp1,
+        _ => schema,
+    });
+    let decoder = v4::FragDecoder::new(decoder, FRAG_TS_OUT);
+    LimitFilter::new(SchemaFilter::new(decoder, schema), args.limit)
+}
 
 fn decode_frag(
     args: &Args,
@@ -123,8 +136,7 @@ fn with_frag_inputs(args: &Args, compression: Compression) -> anyhow::Result<()>
             .into_iter()
             .map(|reader| v4::frag_decoder(reader, args, FRAG_TS_OUT))
             .collect::<anyhow::Result<Vec<_>>>()?;
-        let decoder = v4::FragDecoder::new(MergeRecordDecoder::new(decoders)?, FRAG_TS_OUT);
-        v4::encode_from_dbn(args, wrap(args, decoder))
+        v4::encode_from_dbn(args, wrap_v4_frag(args, MergeRecordDecoder::new(decoders)?))
     } else {
         let decoders = readers
             .into_iter()
@@ -164,9 +176,8 @@ fn with_input(args: Args, reader: impl BufRead) -> anyhow::Result<()> {
 fn with_frag_input(args: &Args, reader: impl io::Read) -> anyhow::Result<()> {
     let upgrade_policy = args.upgrade_policy(&[])?;
     if is_v4(upgrade_policy) {
-        let decoder =
-            v4::FragDecoder::new(v4::frag_decoder(reader, args, FRAG_TS_OUT)?, FRAG_TS_OUT);
-        return encode_v4(args, wrap(args, decoder));
+        let decoder = v4::frag_decoder(reader, args, FRAG_TS_OUT)?;
+        return encode_v4(args, wrap_v4_frag(args, decoder));
     }
     let decoder = decode_frag(args, upgrade_policy, reader)?;
     if let Some(split_by) = args.split_by {
